@@ -28,6 +28,8 @@ The release contains tools and patch instructions. Each PC generates the game co
 
 **[Fleet supply](docs/phase-7.md)** adds naval provisions, iron and charcoal ammunition, material costs for repairs and departure orders for automatic traders.
 
+For a Linux source build, the [separate Steam entries](https://github.com/AnnoPlus/anno-1503-plus/blob/main/linux/README.md) keep History Edition and Plus in different folders. The beta.1 download still modifies one installation. In either setup the Plus economy applies to every new game launched with Plus. Presets determine the world and starting conditions. Keep separate profiles and saves for the two editions.
+
 ## Set up a custom world
 
 Open **Multiplayer → Custom → World settings**. Click the top two wooden buttons to change values. Use the third to advance and **Back** to revisit a page. The same pages configure solo and LAN worlds. Menu selections reset on exit. The last generated world stays on disk.

@@ -12,6 +12,13 @@ pub fn locate() -> Result<PathBuf> {
     if let Some(path) = std::env::var_os("ANNO1503_DIR") {
         return Ok(fs::canonicalize(path)?);
     }
+    #[cfg(target_os = "linux")]
+    if let Some(home) = std::env::var_os("HOME") {
+        let copy = PathBuf::from(home).join(".local/share/Steam/steamapps/common/Anno 1503 Plus");
+        if copy.join(".plus-library").is_file() {
+            return Ok(copy.canonicalize()?);
+        }
+    }
     let mut candidates = vec![
         std::env::current_dir()?,
         std::env::current_exe()?.parent().unwrap().to_owned(),

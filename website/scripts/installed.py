@@ -17,8 +17,10 @@ from ui_catalog import Atlas, StructureArt, icon
 import plus_art
 import farms
 
-game = Path(os.environ.get("ANNO1503_DIR", Path.home() /
-            ".steam/steam/steamapps/common/Anno 1503 - History Edition"))
+common = Path.home() / ".steam/steam/steamapps/common"
+plus = common / "Anno 1503 Plus"
+default = plus if (plus / ".plus-library").is_file() else common / "Anno 1503 - History Edition"
+game = Path(os.environ.get("ANNO1503_DIR", default))
 dest = root / "target/handbook-game"
 dest.mkdir(parents=True, exist_ok=True)
 rules = json.loads((site / ".generated/rules.json").read_text())

@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 umask 077
 export PATH="$HOME/.cargo/bin:$PATH"
+source linux/game-folder
 export ANNO1503_DIR="${ANNO1503_DIR:-$HOME/.steam/steam/steamapps/common/Anno 1503 - History Edition}"
 export PYTHONPATH="$PWD/native${PYTHONPATH:+:$PYTHONPATH}"
 exec uv run --no-project --with pillow==12.2.0 --with capstone --with unicorn --with playwright python dev/lab.py "$@"

@@ -1,0 +1,5 @@
+# Sourced by the local tools. Preserve explicit lab/game paths.
+library_copy="$HOME/.local/share/Steam/steamapps/common/Anno 1503 Plus"
+if [[ -z "${ANNO1503_DIR:-}" && -f "$library_copy/.plus-library" ]]; then
+    export ANNO1503_DIR="$library_copy"
+fi

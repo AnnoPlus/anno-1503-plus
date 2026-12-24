@@ -12,6 +12,7 @@ jobs:
       - run: cargo +stable clippy --locked --all-targets -- -D warnings
       - run: cargo +stable test --locked
       - run: python3 native/test_ai.py
+      - run: python3 -m pip install vdf==3.4 && python3 linux/test_library.py
       - run: |
           cc -std=c11 -O2 -fno-strict-aliasing native/test_household.c -o target/test_household
           target/test_household

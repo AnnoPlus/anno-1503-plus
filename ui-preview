@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+source linux/game-folder
 exec uv run --no-project --with pillow==12.2.0 --with capstone python native/ui_preview.py "$@"

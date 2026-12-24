@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Non-Steam shortcut with no arguments, or the %command% wrapper for app 2820110.
+set -eu
+if [[ $# == 0 ]]; then
+    exec steam -applaunch 2820110 --anno-1503-plus
+fi
+
+# On Proton, Ubisoft Connect can remain in the tray indefinitely. Only ask for a
+# normal session end in this game's Proton prefix after observing Anno exit.
+finish_session() {
+    local game="$1" proton="$2" prefix="$3" pid client="" anno="" i
+    unset LD_PRELOAD
+    # The bootstrap process also loads the engine. Wait until Connect
+    # and the game are both running in the same Anno session.
+    for ((i=0; i<180; ++i)); do
+        kill -0 "$$" 2>/dev/null || return 0
+        for pid in $(pgrep -u "$UID" -xi upc.exe || true); do
+            if grep -Fzxq "STEAM_COMPAT_DATA_PATH=$prefix" "/proc/$pid/environ"; then
+                client=$pid
+                break
+            fi
+        done
+        if [[ -n $client ]]; then
+            for pid in $(pgrep -u "$UID" -xi Anno1503.exe || true); do
+                if [[ /proc/$pid/cwd -ef $game ]] &&
+                    grep -Fzxq "STEAM_COMPAT_DATA_PATH=$prefix" "/proc/$pid/environ" &&
+                    grep -Fq "$game/AnnoGame.dll" "/proc/$pid/maps"; then
+                    anno=$pid
+                    break 2
+                fi
+            done
+        fi
+        sleep 1
+    done
+    [[ -n $anno ]] || return 0
+    while kill -0 "$anno" 2>/dev/null; do sleep 2; done
+    sleep 12
+    if kill -0 "$$" 2>/dev/null && ! pgrep -u "$UID" -xi Anno1503.exe >/dev/null &&
+        [[ $(cat "/proc/$client/comm" 2>/dev/null) == upc.exe ]] &&
+        grep -Fzxq "STEAM_COMPAT_DATA_PATH=$prefix" "/proc/$client/environ"; then
+        # No force flag. Wine sends the normal end-session request.
+        "$proton" runinprefix wineboot.exe -e
+    fi
+}
+
+args=()
+plus=0
+exe=""
+proton=""
+for arg in "$@"; do
+    case "$arg" in
+        --anno-1503-plus) plus=1; continue ;;
+        */"Anno 1503 - History Edition/Anno1503.exe") exe=${#args[@]} ;;
+        */proton) proton=$arg ;;
+    esac
+    args+=("$arg")
+done
+if [[ -z $exe ]]; then
+    if (( !plus )); then exec "$@"; fi
+    echo "Anno 1503 Plus: Steam did not supply the expected game command." >&2
+    exit 1
+fi
+
+game=${args[exe]%/*}
+if (( plus )); then
+    game="${game%/*}/Anno 1503 Plus"
+    if [[ ! -f $game/.plus-library || ! -f $game/PlusLan.dll || ! -f $game/Anno1503.exe ]]; then
+        notify-send "Anno 1503 Plus" "The separate Plus installation is missing." || true
+        exit 1
+    fi
+    args[exe]="$game/Anno1503.exe"
+    cd "$game"
+fi
+
+prefix=${STEAM_COMPAT_DATA_PATH:-}
+if [[ -x $proton && $prefix == */steamapps/compatdata/2820110 && ${SteamAppId:-} == 2820110 ]]; then
+    finish_session "$game" "$proton" "$prefix" </dev/null >/dev/null 2>&1 &
+fi
+exec "${args[@]}"

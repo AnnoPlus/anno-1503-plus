@@ -16,6 +16,7 @@ LABELS = {
     "High score": ((850, 72, 1110, 134), "35f4b76d23e807728871"),
     "Profile plustest52": ((790, 180, 1180, 235), "e63584a10ac3a3d1691f"),
     "New game": ((818, 525, 1100, 580), "8bec19085872342b691e"),
+    "Plus library": ((680, 447, 1080, 635), "12f270ceffb6e015d6a6"),
     "Tutorials": ((680, 372, 1130, 584), "1e21a591940395b70a8b"),
     "Plus worlds": ((680, 447, 1080, 585), "0862cfa8294b89061f30"),
     "Ore Monopoly": ((680, 541, 1090, 587), "f9f16933485dda4d7508"),
@@ -141,20 +142,25 @@ class Driver:
         self.click(966, 412)
         self.expect("New game")
         self.click(956, 554)
-        self.expect("Tutorials")
-        self.move(820, 514)
-        for _ in range(12):
-            self.press(5, True)
         self.move(460, 648)
-        self.expect("Plus worlds")
+        short_list = self.expect("Tutorials", "Plus library") == "Plus library"
         industry = case in ("production", "shortage")
+        if short_list and industry:
+            raise RuntimeError("Ore Monopoly requires the full test catalogue")
+        if not short_list:
+            self.move(820, 514)
+            for _ in range(12):
+                self.press(5, True)
+            self.move(460, 648)
+            self.expect("Plus worlds")
         if industry:
             self.move(820, 514)
             for _ in range(9):
                 self.press(5, True)
             self.move(460, 648)
             self.expect("Ore Monopoly")
-        self.click(822, 564 if industry else 606 if case == "rivals" else 522)
+        row = 564 if industry else 606 if case == "rivals" else 522
+        self.click(822, row - 46 if short_list else row)
         time.sleep(0.35)
         self.click(1384, 975)
         self.expect("Briefing" if industry else "Choose a flag", timeout=30)

@@ -90,3 +90,7 @@ Start with one preservation decision. Fish can feed the port today or be salted 
 ## Opponents
 
 The Merchant seeks profitable routes and buys shortages. The Industrialist develops mining and manufacturing. The Expansionist races for strategic islands. The Admiral builds fleets and threatens vulnerable supply routes. All four must feed their towns, adapt to scarce inputs, expand and recover after disruption. Prefer better planning, response and strategy at higher difficulty. Keep economic bonuses explicit and optional. The existing game profiles and Admiral starting bonus are only the baseline.
+
+## Dedicated Plus scenarios
+
+Keep the original missions available in History Edition. In the separate Plus installation, start with sandbox presets and the custom world generator. Scenarios should be written for the Plus economy and progression rules. The first proposed mission teaches two food stands and manual promotion. A second should require reliable trade between islands with different crops. A later challenge should test fleet supply while a rival contests a route. Before publishing each mission, verify the opening resources, reachable objectives, failure conditions, save and reload, and recovery after a supply interruption. The mission ideas are future work.

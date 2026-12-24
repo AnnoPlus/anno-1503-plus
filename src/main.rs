@@ -61,6 +61,14 @@ fn main() -> Result<()> {
     }
     if command == "play" {
         profile::verify(&root)?;
+        #[cfg(target_os = "linux")]
+        if root.join(".plus-library").is_file() {
+            let status = std::process::Command::new("steam")
+                .args(["-applaunch", "2820110", "--anno-1503-plus"])
+                .status()?;
+            anyhow::ensure!(status.success(), "Steam launch failed");
+            return Ok(());
+        }
         return web::open("steam://rungameid/2820110");
     }
     install::validate(&root)?;

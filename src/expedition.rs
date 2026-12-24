@@ -10,6 +10,16 @@ use std::path::Path;
 const BASE: &str = "Scenes/0500MultiEndlos/NewEarth.sze";
 const MED: &str = "Languages/Eng/Scenes/0010SingleEndlos/03_1024_med_256.sze";
 const HARD: &str = "Languages/Eng/Scenes/0010SingleEndlos/06_1024_heavy_256.sze";
+// A separate Plus library copy keeps the original mission files outside
+// Anno's scenario scanner. Both locations must pass the same stock hashes.
+fn template(root: &Path, path: &str, digest: &str) -> Result<Vec<u8>> {
+    if root.join(path).try_exists()? {
+        stock(root, path, digest)
+    } else {
+        stock(&root.join("PlusBackups/WorldTemplates"), path, digest)
+    }
+}
+
 const HUMANS: [u8; 4] = [0, 7, 8, 9];
 
 pub struct Expedition {
@@ -291,17 +301,17 @@ impl Expedition {
         s.validate()?;
         let traders = traders && s.sea & 2 == 0;
         let pirates = s.sea & 1 != 0;
-        let source = stock(
+        let source = template(
             root,
             BASE,
             "29a9edee36b319f56fa71124a4222a7c3bacccdfb0efdc2436acdd91de99b2a7",
         )?;
-        let medium = stock(
+        let medium = template(
             root,
             MED,
             "22a6ccbe68b1e21f8610f494866cb1affd693d7e833106ab73de586e80967719",
         )?;
-        let hard = stock(
+        let hard = template(
             root,
             HARD,
             "884ca992e8c88feba47565185ebc6ff0e89de44e0d4745bad406834b93516c9b",

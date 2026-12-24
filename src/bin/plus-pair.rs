@@ -593,7 +593,14 @@ mod tests {
             ) {
                 let dest = dir.join(path);
                 fs::create_dir_all(dest.parent().unwrap())?;
-                fs::copy(stock.join(path), dest)?;
+                let original = stock.join(path);
+                let archived = stock.join("PlusBackups/WorldTemplates").join(path);
+                let source = if original.try_exists()? {
+                    original
+                } else {
+                    archived
+                };
+                fs::copy(source, dest)?;
             }
             slot::setup(dir)?;
         }

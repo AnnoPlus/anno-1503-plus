@@ -108,7 +108,9 @@ def _launch(game, factor):
         try:
             os.replace(staged, path)
             inode = path.stat().st_ino
-            sp.run(["steam", "steam://rungameid/2820110"], check=True, timeout=30)
+            launch_args = (["-applaunch", "2820110", "--anno-1503-plus"]
+                           if (game / ".plus-library").is_file() else ["steam://rungameid/2820110"])
+            sp.run(["steam", *launch_args], check=True, timeout=30)
             deadline = time.monotonic() + 100
             seen = {}
             while time.monotonic() < deadline:

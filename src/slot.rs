@@ -446,7 +446,14 @@ mod tests {
         ) {
             let dest = root.join(path);
             fs::create_dir_all(dest.parent().unwrap())?;
-            fs::copy(src.join(path), dest)?;
+            let original = src.join(path);
+            let archived = src.join("PlusBackups/WorldTemplates").join(path);
+            let source = if original.try_exists()? {
+                original
+            } else {
+                archived
+            };
+            fs::copy(source, dest)?;
         }
         setup(&root)?;
         let initial = Bundle::build(&root, Some(Settings::default()), ID)?;
