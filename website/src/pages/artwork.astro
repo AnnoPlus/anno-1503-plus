@@ -73,13 +73,24 @@ import { Download, ArrowRight } from "lucide-astro"
           </a>
         ))}
       </div>
-      <h3>Handbook illustrations</h3>
+      <h3 id="handbook">Handbook illustrations</h3>
+      <p>
+        For goods and buildings from the original game, the public guide uses new illustrations.
+        Select a picture on its guide page to inspect it or download the complete sheets here.
+      </p>
+      <div class="sources">
+        {["materials", "wares", "farms", "shops", "mines", "industry"].map((name) => (
+          <a href={url("original/" + name + ".png")} download>
+            <Download size={16} /> {name}.png
+          </a>
+        ))}
+      </div>
       <div class="illustrations">
         {["harbour", "plates"].map((name, i) => (
           <figure>
             <img
               loading="lazy"
-              src={url("art/" + name + ".webp")}
+              src={url("pictures/" + name + "-gallery.webp")}
               alt={i ? "Chapter illustrations" : "A carrack entering a trading harbour"}
             />
             <a href={url("original/" + name + ".png")} download>

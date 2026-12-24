@@ -6,5 +6,6 @@ test-results/
 playwright-report/
 public/licenses/
 public/sprites/
+public/pictures/
 scripts/__pycache__/
 .venv/

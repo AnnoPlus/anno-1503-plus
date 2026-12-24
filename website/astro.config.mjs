@@ -4,7 +4,7 @@ import { execFileSync, execFile } from "node:child_process"
 import { watch } from "chokidar"
 
 function generate() {
-  execFileSync("python3", ["scripts/export.py"], { stdio: "inherit" })
+  execFileSync("npm", ["run", "generate"], { stdio: "inherit" })
 }
 export default defineConfig({
   output: "static",
@@ -72,7 +72,7 @@ export default defineConfig({
               createReadStream(folder + file).pipe(res)
             })
           }
-          const inputs = watch(["../native", "../docs", "../README.md", "../src", "scripts"], {
+          const inputs = watch(["../native", "../docs", "../README.md", "../src", "scripts", "public/original", "public/art"], {
             ignoreInitial: true,
             ignored: /__pycache__/,
           })

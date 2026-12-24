@@ -70,7 +70,8 @@ const categories = Array.from(new Set(items.map((i) => i.tag)))
             class:list={["entry-icon", { goods: !production }]}
             loading="lazy"
             alt=""
-            src={item.pic.frames[0]}
+            decoding="async"
+            src={item.pic.thumb}
           />
         )}
         <div>
@@ -91,16 +92,17 @@ const categories = Array.from(new Set(items.map((i) => i.tag)))
   const entries = [...document.querySelectorAll<HTMLAnchorElement>("#entries a")]
   const empty = document.querySelector<HTMLElement>("#empty")!
   const normal = (s: string) => s.toLowerCase().replace(/['’]/g, "")
+  const index = entries.map((a) => ({ a, text: normal(a.textContent + " " + a.dataset.terms) }))
   let category = buttons[0]
   function filter() {
     let n = 0
     const words = normal(q.value.trim()).split(/\s+/)
-    for (const a of entries) {
-      const text = normal(a.textContent + " " + a.dataset.terms)
-      a.hidden =
+    for (const { a, text } of index) {
+      const hidden =
         !(category === buttons[0] || category.textContent === a.dataset.tag) ||
         !words.every((w) => text.includes(w))
-      if (!a.hidden) n++
+      if (a.hidden !== hidden) a.hidden = hidden
+      if (!hidden) n++
     }
     document.querySelector("#matches")!.textContent = String(n)
     empty.hidden = n > 0

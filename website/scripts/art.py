@@ -16,7 +16,7 @@ out = site / ".generated/art.json"
 
 
 def export(rules, models, goods):
-    products = [g["id"] for g in rules["goods"] if g.get("picker") or g["id"] in goods]
+    products = [g["id"] for g in rules["goods"] if g.get("picker") or g["id"] in goods or g["id"] in (24, 25, 26, 40, 45)]
     # Chicken farm 1043 shares the older model 1040 in the installed game.
     aliases = {model: building for building, model in models.items()}
     buildings = [aliases.get(i, i) for i in art.BUILDINGS]

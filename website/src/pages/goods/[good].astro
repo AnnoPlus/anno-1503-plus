@@ -1,5 +1,5 @@
 ---
-import { models, icons } from "../../lib/art"
+import { models, icons, stands } from "../../lib/art"
 import Shell from "../../components/Shell.astro"
 import Heading from "../../components/Heading.astro"
 import { ArrowRight } from "lucide-astro"
@@ -25,6 +25,7 @@ const { g } = Astro.props
 const summary = g.stand
   ? `Sold at the ${g.stand} stand for ${g.price} gold per tonne.`
   : "Production and supply information for " + g.name.toLowerCase() + "."
+const stall = stands.find((s) => s.name === g.stand)
 const costs = ranks.filter((r) => r.costs.some((c) => c.name === g.name))
 const chains = [
   { title: "Made by", list: makers(g.id), side: "outputs" as const },
@@ -53,7 +54,7 @@ const chains = [
           {list.map((b) => (
             <a href={buildingPath(b)}>
               {models.has(b.id) && (
-                <img loading="lazy" class="inline-model" src={models.get(b.id)!.frames[0]} alt="" />
+                <img loading="lazy" class="inline-model" src={models.get(b.id)!.thumb} alt="" />
               )}
               {b.name}
               <small>
@@ -67,7 +68,15 @@ const chains = [
               <ArrowRight size={17} />
             </a>
           ))}
-          {!list.length && (
+          {side === "inputs" && stall && (
+            <a href={stall.href}>
+              <img loading="lazy" class="inline-model" src={stall.thumb} alt="" />
+              {stall.name}
+              <small>{g.price} gold / t</small>
+              <ArrowRight size={17} />
+            </a>
+          )}
+          {!list.length && !(side === "inputs" && stall) && (
             <p>
               {side === "outputs"
                 ? "No producer in the Plus rate table. Check local supply or trade."

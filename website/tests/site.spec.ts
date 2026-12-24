@@ -37,6 +37,11 @@ test("directories follow the source catalogue and support filters", async ({ pag
     await page.goto(path + "/")
     const rows = page.locator("#entries a:visible")
     await expect(rows).toHaveCount(count)
+    const pictures = rows.locator("img.entry-icon")
+    await expect(pictures).toHaveCount(count)
+    const urls = await pictures.evaluateAll((images) => images.map((i) => i.getAttribute("src")))
+    expect(new Set(urls).size).toBe(count)
+    expect(urls.every((url) => url?.endsWith("-small.webp"))).toBe(true)
     const filter = page.getByLabel("Filter directory")
     await filter.fill("nonexistent")
     await expect(rows).toHaveCount(0)
@@ -96,7 +101,9 @@ test("the artwork gallery serves every view, the chicken cycle and the source sh
   )
   expect(new Set(paths).size).toBe(paths.length)
   expect(paths.length).toBe(
-    (art.buildings.length + art.stands.length + art.plots.length) * 4 + art.products.length + 4 * art.animated.length,
+    (art.buildings.length + art.stands.length + art.plots.length) * 4 +
+      art.products.length +
+      4 * art.animated.length,
   )
   await page.getByRole("button", { name: "View Chicken farm" }).click()
   const modal = page.locator("#viewer")
@@ -115,9 +122,9 @@ test("the artwork gallery serves every view, the chicken cycle and the source sh
   expect(await file.failure()).toBeNull()
   await modal.getByText("Open guide").click()
   await expect(page).toHaveURL(/production\/chicken-farm\/$/)
-  await expect(page.locator(".banner img[src*='model-1043']")).toHaveCount(1)
+  await expect(page.locator(".banner img[src$='pictures/1043.webp']")).toHaveCount(1)
   await page.goto("artwork/")
-  await expect(page.locator("#originals a[download]")).toHaveCount(art.sheets.length + 3)
+  await expect(page.locator("#originals a[download]")).toHaveCount(art.sheets.length + 9)
   await page.setViewportSize({ width: 375, height: 812 })
   await page.getByRole("button", { name: "View Cheese" }).click()
   await expect(image).toHaveAttribute("src", /good-55.png$/)
@@ -164,4 +171,17 @@ test("the Discord community link is integrated across navigation, home, chapters
     await expect(noticeLink).toHaveAttribute("href", invite)
     await expect(noticeLink).toHaveAttribute("target", "_blank")
   }
+})
+
+test("goods connect to illustrated workshops and retail stalls", async ({ page }) => {
+  await page.goto("goods/fish/")
+  await expect(
+    page.locator(".chain a").filter({ hasText: "Meat, fish & dairy" }).locator("img"),
+  ).toBeVisible()
+  await page.goto("goods/flour/")
+  await expect(page.locator(".chain a img")).toHaveCount(await page.locator(".chain a").count())
+  await page.getByRole("button", { name: "View Flour" }).click()
+  await expect(page.locator("#picture-type")).toHaveText("Handbook illustration")
+  await expect(page.locator("#save-art")).toHaveAttribute("href", /pictures\/14\.png$/)
+  await expect(page.getByLabel("Next view")).toBeHidden()
 })

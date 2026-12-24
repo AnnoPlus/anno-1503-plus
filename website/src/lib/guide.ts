@@ -286,7 +286,7 @@ if (
 )
   throw Error("A chapter URL conflicts with another page")
 const artworkByURL = new Map(
-  [...models.values(), ...icons.values()].map((item) => [item.href, item.frames[0]]),
+  [...models.values(), ...icons.values()].map((item) => [item.href, item.thumb]),
 )
 for (const ch of chapters) {
   if (ch === start)

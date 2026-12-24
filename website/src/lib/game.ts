@@ -34,4 +34,4 @@ export const weaponChoice = (id: number) => [1006, 1012, 1036].includes(id)
 export function optional(b: Building, id: number) {
   return [820, 827, 1043].includes(b.id) && (id === 67 || b.id === 820)
 }
-export const art = (i: number) => `--x:${(i % 3) * 50}%;--y:${Math.floor(i / 3) * 50}%`
+export const art = (i: number) => `--plate:url(${url("pictures/plate-" + i + ".webp")})`

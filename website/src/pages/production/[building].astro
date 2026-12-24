@@ -86,7 +86,7 @@ const rows = [
           </h3>
           {items.map((t) => (
             <a href={goodPath(t)}>
-              {icons.has(t.id) && <img class="inline-icon" src={icons.get(t.id)!.frames[0]} alt="" />}
+              {icons.has(t.id) && <img class="inline-icon" src={icons.get(t.id)!.thumb} alt="" />}
               <div>
                 {t.name}
                 {optional(b, t.id) && <small> · optional</small>}

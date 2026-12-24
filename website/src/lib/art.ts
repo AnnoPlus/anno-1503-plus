@@ -16,18 +16,37 @@ export const panels = installed?.pages || []
 export const local = !!installed
 export const nativeURL = (file: string) => url("game-views/" + file)
 export const sheetURL = (name: string) => url("sprites/sheet-" + name + ".png")
-export type Drawing = { name: string; href: string; frames: string[]; motion?: string[]; type: string }
+export type Drawing = {
+  product: boolean
+  illustration: boolean
+  thumb: string
+  preview: string
+  name: string
+  href: string
+  frames: string[]
+  motion?: string[]
+  type: string
+}
 function drawing(id: number, name: string, href: string, type: string): Drawing {
   const product = type === "Goods"
   const thumbnail = installed?.thumbnails.includes(id)
   const src = local ? nativeURL : (file: string) => url("sprites/" + file)
-  const frames = product
-    ? [src("good-" + id + ".png")]
-    : Array.from({ length: thumbnail ? 1 : 4 }, (_, t) => src("model-" + id + "-" + t + ".png"))
+  const illustration =
+    !local &&
+    (product ? !art.products.includes(id) : type === "Buildings" && !art.buildings.includes(id))
+  const frames = illustration
+    ? [url("pictures/" + id + ".png")]
+    : product
+      ? [src("good-" + id + ".png")]
+      : Array.from({ length: thumbnail ? 1 : 4 }, (_, t) => src("model-" + id + "-" + t + ".png"))
   return {
     name,
     href,
-    type: thumbnail ? "Construction button" : type,
+    product,
+    illustration,
+    thumb: local ? frames[0] : url("pictures/" + id + "-small.webp"),
+    preview: local ? frames[0] : url("pictures/" + id + ".webp"),
+    type: illustration ? "Handbook illustration" : thumbnail ? "Construction button" : type,
     frames,
     ...(art.animated.includes(id)
       ? { motion: frames.map((f) => f.replace(".png", "-motion.png")) }
@@ -35,15 +54,9 @@ function drawing(id: number, name: string, href: string, type: string): Drawing 
   }
 }
 export const models = new Map(
-  buildings
-    .filter((b) => local || art.buildings.includes(b.id))
-    .map((b) => [b.id, drawing(b.id, b.name, buildingPath(b), "Buildings")]),
+  buildings.map((b) => [b.id, drawing(b.id, b.name, buildingPath(b), "Buildings")]),
 )
-export const icons = new Map(
-  goods
-    .filter((g) => local || art.products.includes(g.id))
-    .map((g) => [g.id, drawing(g.id, g.name, goodPath(g), "Goods")]),
-)
+export const icons = new Map(goods.map((g) => [g.id, drawing(g.id, g.name, goodPath(g), "Goods")]))
 export const fields = art.plots.map((id, i) =>
   drawing(
     id,

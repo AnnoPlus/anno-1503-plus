@@ -53,3 +53,5 @@ The interface examples use simulated stock values. Two original mines use constr
 **Cloudflare Pages**. Use the root artifact for a direct upload or connect the repository and keep the build root at the repository root. Use `cd website && python3 -m pip install -r requirements.txt && npm ci && npm run build` with output directory `website/dist`, Node 24, Python 3 and a C compiler. Leave `GUIDE_BASE` unset for a domain root. Ensure changes outside `website/` also trigger builds.
 
 The artwork page links to the full-resolution original illustrations. Fonts and icons are bundled with their licenses under `licenses/`.
+
+For the public catalogue, `scripts/pictures.mjs` packages the original Plus drawings and separate handbook illustrations in `public/original/`. The latter depict base-game goods and buildings independently and have a single view. Register each new illustration by catalogue ID in its sheet's row and column. The exporter prefers a Plus sprite when one exists and checks coverage of both directories. Cards use small WebP thumbnails, detail pages use larger previews, and the viewer and gallery link to full-resolution PNGs.

@@ -55,7 +55,7 @@ import { ArrowRight, ArrowUpRight, BookOpen, ChevronRight, Boxes, Anvil } from "
         .filter((item) => !!item)
         .map((item) => (
           <a href={item.href}>
-            <img src={item.frames[0]} alt="" />
+            <img src={item.preview} alt="" />
             <strong>{item.name}</strong>
           </a>
         ))}

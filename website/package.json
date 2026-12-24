@@ -8,7 +8,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "generate": "python3 scripts/export.py",
+    "generate": "python3 scripts/export.py && node scripts/pictures.mjs",
     "dev": "astro dev",
     "build": "astro build && python3 scripts/verify.py",
     "check": "astro check",
@@ -32,7 +32,8 @@
     "@types/node": "^24.19.5",
     "chokidar": "^6.0.1",
     "prettier": "^3.10.3",
-    "prettier-plugin-astro": "^1.1.2"
+    "prettier-plugin-astro": "^1.1.2",
+    "sharp": "^0.35.6"
   },
   "overrides": {
     "svgo": {
