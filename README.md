@@ -4,16 +4,16 @@
 
 Build a settlement where every meal has a supply chain. Grow crops, keep livestock, trade between islands and supply market stands within walking distance of your homes. Design a custom world, compete with computer opponents or plan a LAN game with friends.
 
-[Release downloads](https://github.com/AnnoPlus/anno-1503-plus/releases) · [Player handbook](https://annoplus.github.io/anno-1503-plus/) · [Join Discord](https://discord.gg/xpNZ7CXT8X)
+[Download v0.1.0-beta.1](https://github.com/AnnoPlus/anno-1503-plus/releases/tag/v0.1.0-beta.1) · [Player handbook](https://annoplus.github.io/anno-1503-plus/) · [Join Discord](https://discord.gg/xpNZ7CXT8X)
 
-**Development preview.** The independent edition has no verified download yet. This guide describes the intended game rules. Full progression, long AI sessions and LAN play on separate PCs still need testing.
+**Single-player beta.** LAN is experimental. Local tests reached multiplayer scenario selection. Starting a match, keeping separate PCs synchronized, full progression and long AI sessions still need testing.
 
 - **Farming and industry.** Connect orchards, dairies and kitchens to stocked stalls. Compare inputs, outputs and production times in the original sidebar.
 - **Growing towns.** Give residents a varied diet, stock building materials and choose which houses to upgrade.
 - **Trade and exploration.** Design island layouts and plan trade routes around fertility, cargo space and spoilage.
 - **Multiplayer.** Host and join from the game menu. Use the same build on all PCs.
 
-Anno 1503 Plus is an unofficial, non-commercial fan project unaffiliated with Ubisoft or Related Designs. Each player needs a licensed **Anno 1503 History Edition** installation in English on Steam, build **13895867** (app 2820110). Start a new game and keep saves from different versions separate.
+Anno 1503 Plus is an unofficial, non-commercial fan project unaffiliated with Ubisoft or Related Designs. Each player needs a licensed **Anno 1503 History Edition** installation, English Steam build **13895867** (app 2820110). Start a new game and keep saves from different versions separate.
 
 ## Install
 
@@ -52,6 +52,8 @@ Even spread favors distant islands, Archipelago groups islands near the four hum
 The host transmits nine numbers and the scenario checksum. Each PC reads its own local game content, generates a 1024 × 1024 world, checks the digest and acknowledges the result. A mismatch stops the connection. A full room can replace the custom slot before the match starts. Cancelling while waiting for players keeps the previous slot. Keep your seed and settings. Keep the same build for older saves.
 
 ## Host a LAN party
+
+**Experimental in this beta.** The steps below describe the intended flow. A test host reached scenario selection. A local simulated guest could not verify the transition to a playable match.
 
 Use one trusted private IPv4 network and one host. Everyone should install the same set of multiplayer worlds, including any extra scenarios installed via the optional editor. The shared custom slot is checked separately. Pairing compares the native mod, key game libraries, multiplayer scenario files and Plus islands. A matching fingerprint checks compatibility. Anyone on the LAN with the same files can join.
 

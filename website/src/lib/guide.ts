@@ -159,7 +159,7 @@ function refresh(md: string) {
 const read = (path: string) => readFileSync("../" + path, "utf8")
 const main = read("README.md")
 export const edition = main.match(/English Steam build \*\*(\d+)/)?.[1] ?? ""
-export const phase = main.match(/\*\*(Phase \d+) development build/)?.[1] ?? "Development"
+export const phase = main.match(/\[Download (v[\w.-]+)\]/)?.[1] ?? "Development"
 function add(ch: Chapter, file: string, heading: string, body: string, title = heading) {
   const key = slug(heading)
   const section = {
