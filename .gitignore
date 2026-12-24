@@ -1,0 +1,13 @@
+/target
+/dist
+*.sze
+*.scp
+*.cach
+*.dat
+*.dll
+*.exe
+*.sav
+*.bak
+*.zip
+
+__pycache__/

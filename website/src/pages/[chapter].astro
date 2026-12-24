@@ -1,0 +1,126 @@
+---
+import { stands } from "../lib/art"
+import Sprite from "../components/Sprite.astro"
+import Shell from "../components/Shell.astro"
+import Heading from "../components/Heading.astro"
+import { ArrowRight, ArrowLeft, BookMarked } from "lucide-astro"
+import { chapters, chapterPath, type Chapter } from "../lib/guide"
+import { url, victory, discord } from "../lib/game"
+export function getStaticPaths() {
+  return chapters.map((chapter, i) => ({ params: { chapter: chapter.key }, props: { chapter, i } }))
+}
+interface Props {
+  chapter: Chapter
+  i: number
+}
+const { chapter: c, i } = Astro.props
+const next = chapters[i + 1],
+  prev = chapters[i - 1]
+---
+
+<Shell title={c.title} description={c.summary} active={c.key === "multiplayer" ? c.key : "guide"}>
+  <Heading
+    {...c}
+    label={"Chapter " + String(i + 1).padStart(2, "0")}
+    parent="Game guide"
+    href={url("#chapters-list")}
+  />
+  <div class="wrap reading">
+    <aside>
+      <div class="overline">
+        <BookMarked size={16} /> In this chapter
+      </div>
+      {c.sections.map((s) => (
+        <a href={"#" + s.id}>{s.title}</a>
+      ))}
+      <a class="endlink" href={url("#chapters-list")}>
+        All chapters <ArrowRight size={16} />
+      </a>
+    </aside>
+    <article class="prose">
+      {c.key === "getting-started" && (
+        <div class="notice">
+          <strong>Before you start</strong>
+          <p>
+            This guide covers the development build. Check your release notes before playing. Start a
+            new game and keep saves from different versions separate.
+          </p>
+        </div>
+      )}
+      {c.key === "multiplayer" && (
+        <div class="notice">
+          <strong>Multiplayer testing is in progress</strong>
+          <p>
+            Use the same Plus build on every computer. Long sessions and reloading across separate PCs
+            still need verification. Join the{" "}
+            <a href={discord} target="_blank" rel="noopener noreferrer">
+              Discord community
+            </a>{" "}
+            to find players or share test reports.
+          </p>
+        </div>
+      )}
+      {c.key === "troubleshooting" && (
+        <div class="notice">
+          <strong>Still stuck?</strong>
+          <p>
+            Ask in the{" "}
+            <a href={discord} target="_blank" rel="noopener noreferrer">
+              Anno 1503 Plus Discord
+            </a>{" "}
+            for troubleshooting help or to report a bug.
+          </p>
+        </div>
+      )}
+      {c.key === "prosperity" && (
+        <div class="notice">
+          <strong>Prosperity target</strong>
+          <p>
+            Keep at least {victory.population} Aristocrats supplied in one town for {victory.minutes}{" "}
+            consecutive game minutes. Check the additional requirements below.
+          </p>
+        </div>
+      )}
+      {c.sections.map((s) => (
+        <section id={s.id}>
+          <h2>
+            <a href={"#" + s.id}>{s.title}</a>
+          </h2>
+          {s.id === "food-stands-and-retail-prices" && (
+            <div class="collection trade-stalls">
+              {stands.map((item) => (
+                <Sprite item={item} caption />
+              ))}
+            </div>
+          )}
+          <div set:html={s.html} />
+        </section>
+      ))}
+      <div class="page-nav">
+        {prev && (
+          <a href={chapterPath(prev)}>
+            <ArrowLeft size={17} />
+            {prev.title}
+          </a>
+        )}
+        <a href={next ? chapterPath(next) : url("goods/")}>
+          {next ? next.title : "Goods directory"}
+          <ArrowRight size={17} />
+        </a>
+      </div>
+    </article>
+  </div>
+</Shell>
+<script>
+  const sections = [...document.querySelectorAll<HTMLElement>(".prose section")]
+  const anchors = [...document.querySelectorAll<HTMLAnchorElement>('aside a[href^="#"]')]
+  function mark() {
+    const n = sections.reduce(
+      (selected, el, i) => (el.getBoundingClientRect().top <= 100 ? i : selected),
+      0,
+    )
+    anchors.forEach((a, i) => a.classList.toggle("here", i === n))
+  }
+  mark()
+  window.addEventListener("scroll", mark, { passive: true })
+</script>

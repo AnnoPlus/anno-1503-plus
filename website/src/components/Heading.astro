@@ -1,0 +1,37 @@
+---
+import type { Drawing } from "../lib/art"
+import Sprite from "./Sprite.astro"
+import { url, art } from "../lib/game"
+import { ChevronRight } from "lucide-astro"
+interface Props {
+  title: string
+  summary: string
+  image: number
+  item?: Drawing
+  parent?: string
+  href?: string
+  label?: string
+}
+const { title, summary, image, item, parent, href, label } = Astro.props
+---
+
+<section class="banner">
+  <div class="wrap">
+    <div>
+      <div class="crumb">
+        <a href={url()}>Home</a>
+        <ChevronRight size={14} />
+        {parent && (
+          <>
+            <a href={href}>{parent}</a>
+            <ChevronRight size={14} />
+          </>
+        )}
+        <span>{label || title}</span>
+      </div>
+      <h1>{title}</h1>
+      <p>{summary}</p>
+    </div>
+    {item ? <Sprite item={item} large /> : <div class="plate" style={art(image)}></div>}
+  </div>
+</section>

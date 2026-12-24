@@ -1,0 +1,44 @@
+{
+  "name": "anno-1503-plus-handbook",
+  "private": true,
+  "license": "MIT",
+  "repository": "github:AnnoPlus/anno-1503-plus",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "generate": "python3 scripts/export.py",
+    "dev": "astro dev",
+    "build": "astro build && python3 scripts/verify.py",
+    "check": "astro check",
+    "preview": "astro preview",
+    "test": "playwright test",
+    "test:sync": "python3 scripts/test_sync.py",
+    "dev:game": "GUIDE_GAME=1 astro dev --host 127.0.0.1"
+  },
+  "dependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@fontsource-variable/source-sans-3": "^5.3.2",
+    "@fontsource/alegreya": "^5.3.1",
+    "@fontsource/cinzel": "^5.3.1",
+    "astro": "^7.5.3",
+    "lucide-astro": "^0.556.0",
+    "marked": "^18.4.4",
+    "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.19.5",
+    "chokidar": "^6.0.1",
+    "prettier": "^3.10.3",
+    "prettier-plugin-astro": "^1.1.2"
+  },
+  "overrides": {
+    "svgo": {
+      "css-select": "7.0.0",
+      "css-what": "8.1.0",
+      "domutils": "4.1.2"
+    }
+  }
+}

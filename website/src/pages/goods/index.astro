@@ -1,0 +1,11 @@
+---
+import Shell from "../../components/Shell.astro"
+import Heading from "../../components/Heading.astro"
+import Directory from "../../components/Directory.astro"
+const summary = "Find where a product comes from, who needs it and what shoppers pay at the market."
+---
+
+<Shell title="Goods directory" active="goods" description={summary}>
+  <Heading title="Goods directory" summary={summary} image={3} />
+  <Directory />
+</Shell>

@@ -1,0 +1,124 @@
+---
+import { models, icons } from "../lib/art"
+import { Search, ChevronRight } from "lucide-astro"
+import { buildings, goods, buildingPath, goodPath, makers, users } from "../lib/game"
+interface Props {
+  production?: boolean
+}
+const { production = false } = Astro.props
+const items = production
+  ? buildings.map((b) => ({
+      name: b.name,
+      pic: models.get(b.id),
+      info: b.outputs.map((i) => i.name).join(" · "),
+      extra: b.inputs.map((i) => i.name).join(" "),
+      tag: b.id >= 1200 ? "Mines" : b.id < 1000 || b.id === 1043 ? "Farms & gathering" : "Workshops",
+      href: buildingPath(b),
+    }))
+  : goods.map((g) => ({
+      name: g.name,
+      pic: icons.get(g.id),
+      info:
+        g.stand ??
+        (makers(g.id)
+          .map((b) => b.name)
+          .join(" · ") ||
+          "Trade goods"),
+      extra: [...makers(g.id), ...users(g.id)].map((b) => b.name).join(" "),
+      tag: g.stand
+        ? "Market goods"
+        : g.id >= 46 && g.id <= 53
+          ? "Weapons & armour"
+          : g.id >= 90 || (g.id >= 41 && g.id <= 44) || [70, 73].includes(g.id)
+            ? "Construction"
+            : "Other goods",
+      href: goodPath(g),
+    }))
+const categories = Array.from(new Set(items.map((i) => i.tag)))
+---
+
+<section class="wrap listings">
+  <div class="filters">
+    <label>
+      <Search size={19} />
+      <input
+        type="search"
+        aria-label="Filter directory"
+        placeholder={production ? "Find a building, input or output…" : "Find a good or building…"}
+      />
+    </label>
+    <div>
+      {["All", ...categories].map((tag, i) => (
+        <button aria-pressed={i === 0 ? "true" : "false"}>{tag}</button>
+      ))}
+    </div>
+  </div>
+  <div class="section-title">
+    <h2>
+      {production ? "Buildings" : "Goods"}{" "}
+      <span id="matches" aria-live="polite">
+        {items.length}
+      </span>
+    </h2>
+    <i></i>
+  </div>
+  <div id="entries">
+    {items.map((item) => (
+      <a href={item.href} data-tag={item.tag} data-terms={item.extra}>
+        {item.pic && (
+          <img
+            class:list={["entry-icon", { goods: !production }]}
+            loading="lazy"
+            alt=""
+            src={item.pic.frames[0]}
+          />
+        )}
+        <div>
+          <h3>{item.name}</h3>
+          <p>{item.info}</p>
+        </div>
+        <ChevronRight size={17} />
+      </a>
+    ))}
+  </div>
+  <div id="empty" hidden>
+    No results. <button>Clear filters</button>
+  </div>
+</section>
+<script>
+  const q = document.querySelector<HTMLInputElement>(".filters input")!
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>(".filters button")]
+  const entries = [...document.querySelectorAll<HTMLAnchorElement>("#entries a")]
+  const empty = document.querySelector<HTMLElement>("#empty")!
+  const normal = (s: string) => s.toLowerCase().replace(/['’]/g, "")
+  let category = buttons[0]
+  function filter() {
+    let n = 0
+    const words = normal(q.value.trim()).split(/\s+/)
+    for (const a of entries) {
+      const text = normal(a.textContent + " " + a.dataset.terms)
+      a.hidden =
+        !(category === buttons[0] || category.textContent === a.dataset.tag) ||
+        !words.every((w) => text.includes(w))
+      if (!a.hidden) n++
+    }
+    document.querySelector("#matches")!.textContent = String(n)
+    empty.hidden = n > 0
+  }
+  buttons.forEach(
+    (b) =>
+      (b.onclick = () => {
+        category.setAttribute("aria-pressed", "false")
+        category = b
+        category.setAttribute("aria-pressed", "true")
+        filter()
+      }),
+  )
+  q.oninput = filter
+  empty.querySelector("button")!.onclick = () => {
+    q.value = ""
+    buttons[0].click()
+    q.focus()
+  }
+  window.addEventListener("pageshow", filter)
+</script>

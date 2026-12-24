@@ -1,0 +1,32 @@
+[package]
+name = "anno-1503-plus"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Installer, custom world generator and LAN pairing for Anno 1503 Plus"
+repository = "https://github.com/AnnoPlus/anno-1503-plus"
+homepage = "https://annoplus.github.io/anno-1503-plus/"
+readme = "README.md"
+default-run = "anno-1503-plus"
+
+[features]
+# Extra recorder diagnostics, never enabled by native/build.sh.
+lab = []
+
+[dependencies]
+anyhow = "1.0.105"
+bsdiff = "0.2.1"
+getrandom = "0.4.4"
+hex = "0.4.3"
+miniz_oxide = "0.9"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+tempfile = "3.27.0"
+tiny_http = "0.12.0"
+
+[dev-dependencies]
+socket2 = "0.6"
+
+[profile.release]
+strip = true

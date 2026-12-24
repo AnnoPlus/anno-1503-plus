@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+ <defs>
+  <linearGradient id="o"><stop stop-color="#08232e"/><stop offset="1" stop-color="#174849"/></linearGradient>
+  <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M64 0H0V64" stroke="#81ad9a" stroke-opacity=".14" fill="none"/></pattern>
+ </defs>
+ <rect width="1280" height="640" fill="url(#o)"/>
+ <rect width="1280" height="640" fill="url(#grid)"/>
+ <path d="M28 28H1252V612H28Z M36 36H1244V604H36Z" fill="none" stroke="#cf9e61" stroke-width="2"/>
+ <clipPath id="medal"><circle cx="286" cy="320" r="205"/></clipPath>
+ <image href="anno-1503-plus.png" x="46" y="80" width="480" height="480" clip-path="url(#medal)"/>
+ <g font-family="Noto Serif" fill="#f3ce85">
+  <text x="552" y="215" font-size="29" letter-spacing="8">ANNOPLUS</text>
+  <text x="546" y="337" font-size="82" font-weight="bold" fill="#fff1ce">Anno 1503 <tspan fill="#f3ce85">Plus</tspan></text>
+  <path d="M555 385H1186" stroke="#cf9e61" stroke-width="2"/>
+  <text x="552" y="452" font-size="32" fill="#ccded3">Build a town. Feed an empire.</text>
+ </g>
+</svg>

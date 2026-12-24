@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'"
+  />
+  <title>Town accounts · Anno 1503 Plus</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f6f2e8;
+      color: #213d3b;
+      font: 15px/1.5 system-ui;
+      font-variant-numeric: tabular-nums;
+    }
+    main,
+    header > div {
+      max-width: 1120px;
+      padding: 24px;
+      margin: auto;
+    }
+    header {
+      background: #173839;
+      color: #fff9e7;
+      border-bottom: 4px solid #bf8846;
+    }
+    header > div,
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    small,
+    th {
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-weight: 650;
+    }
+    small {
+      color: #ebc58b;
+    }
+    h1,
+    h2 {
+      font:
+        normal 34px Georgia,
+        serif;
+      margin: 3px 0;
+    }
+    h2 {
+      font-size: 24px;
+    }
+    select,
+    button {
+      padding: 10px 12px;
+      font: inherit;
+      color: #213d3b;
+      border: 1px solid #c2b79e;
+      border-radius: 4px;
+      background: #fffcf4;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #ede2ca;
+    }
+    #metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+    #metrics div {
+      padding: 10px 14px;
+      border-left: 2px solid #bf8846;
+    }
+    strong {
+      font:
+        28px Georgia,
+        serif;
+      display: block;
+    }
+    .loss {
+      color: #a0402c;
+    }
+    section {
+      margin: 0 0 20px;
+      background: #fffdf6;
+      padding: 20px;
+      border: 1px solid #ded7c3;
+      border-radius: 5px;
+    }
+    canvas {
+      width: 100%;
+      height: 228px;
+      cursor: crosshair;
+      display: block;
+    }
+    input {
+      width: 100%;
+      accent-color: #196761;
+      cursor: pointer;
+    }
+    p {
+      color: #55645c;
+      margin: 12px 0 0;
+    }
+    #legend span {
+      display: inline-block;
+      margin-right: 16px;
+      font-weight: 600;
+    }
+    #legend span:before {
+      display: inline-block;
+      content: "";
+      width: 13px;
+      border-top: 3px solid;
+      margin: 0 5px 4px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      white-space: nowrap;
+      margin-top: 12px;
+    }
+    td,
+    th {
+      text-align: right;
+      border-bottom: 1px solid #e8e1cf;
+      padding: 9px;
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+    }
+    tbody tr:hover {
+      background: #f5f0e2;
+    }
+    .scroll {
+      overflow: auto;
+    }
+    summary {
+      cursor: pointer;
+    }
+    #events button {
+      padding: 4px 9px;
+      margin: 6px 6px 0 0;
+      font-size: 13px;
+      border-radius: 20px;
+    }
+    #events button:hover {
+      border-color: #196761;
+    }
+    @media (max-width: 600px) {
+      main,
+      section {
+        padding: 12px;
+      }
+      strong {
+        font-size: 22px;
+      }
+      #metrics {
+        gap: 4px;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <div>
+        <small>Anno 1503 Plus &nbsp; / &nbsp; Single player</small>
+        <h1>Town accounts</h1>
+      </div>
+      <select id="town" aria-label="Settlement"></select>
+    </div>
+  </header>
+  <main>
+    <div id="metrics"></div>
+    <section>
+      <div class="row">
+        <h2 id="time"></h2>
+        <select id="metric" aria-label="Chart">
+          <option>Population by rank</option>
+          <option>Sales and upkeep per minute</option>
+          <option>Player treasury</option>
+          <option>Underfed homes</option>
+          <option>Building supplies in tonnes</option>
+          <option>Staple foods in tonnes</option>
+          <option>Food stands</option>
+          <option>Drinks in town stores · t</option>
+          <option>Drinks inside taverns · t</option>
+          <option>Settler homes with goods</option>
+          <option>Settler homes preparing for citizenship</option>
+          <option>Settler homes with services</option>
+        </select>
+      </div>
+      <canvas aria-label="Time series. Use the slider for exact values."></canvas>
+      <input type="range" min="0" id="position" aria-label="Simulation time" />
+      <div id="legend"></div>
+      <p id="events"></p>
+    </section>
+    <section>
+      <div class="row">
+        <h2>Trade and production</h2>
+        <select id="period" aria-label="Look back">
+          <option value="0">Since first sample</option>
+          <option value="5">Last 5 minutes</option>
+          <option value="1">Last minute</option>
+        </select>
+        <button id="save">Download CSV</button>
+      </div>
+      <p id="summary"></p>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Goods · t</th>
+              <th>In store</th>
+              <th>Change</th>
+              <th>Made</th>
+              <th>Workshop use</th>
+              <th>Food bought</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p>
+        Made and workshop use are observed changes in building inventories. Simultaneous transfers can hide
+        activity. Food bought measures counter sales before delivery. Trade, construction and spoilage also
+        change stocks.
+      </p>
+    </section>
+    <details>
+      <summary>Building changes during this interval</summary>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Building</th>
+              <th>Start</th>
+              <th>Gained</th>
+              <th>Lost</th>
+              <th>End</th>
+            </tr>
+          </thead>
+          <tbody id="buildings"></tbody>
+        </table>
+      </div>
+      <p>Counts include changes of type during upgrades. Brief placements between samples can be missed.</p>
+    </details>
+    <details id="port" hidden>
+      <summary>Port orders at the selected time</summary>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Order</th>
+              <th>Good</th>
+              <th>Gold per t</th>
+              <th>Target or reserve · t</th>
+              <th>In store · t</th>
+            </tr>
+          </thead>
+          <tbody id="orders"></tbody>
+        </table>
+      </div>
+      <p>Buy orders set a stock target. Sell orders keep a reserve. Orders can change between ship visits.</p>
+    </details>
+    <p>
+      Time follows the simulation. Sales and upkeep are town rates. Receipts and charges are estimated over
+      observed accounting cycles. The treasury covers the entire player, including building costs, trade and
+      ships.
+    </p>
+  </main>
+  <script type="application/json" id="data">
+    [__SAMPLES__]
+  </script>
+  <script>
+    "use strict";
+    const names = ["", ...__LABELS__],
+      $ = (id) => document.getElementById(id);
+    const groups = new Map(),
+      ranks = ["Pioneers", "Settlers", "Citizens", "Merchants", "Aristocrats"];
+    const buildings = {
+      801: "Forester",
+      805: "Hunting lodge",
+      807: "Sheep farm",
+      809: "Potato farm",
+      810: "Fishing hut",
+      811: "Grain farm",
+      825: "Vegetable farm",
+      826: "Orchard",
+      827: "Milk farm",
+      1001: "Weaver",
+      1013: "Rum distillery",
+      1014: "Brewery",
+      1019: "Smith",
+      1023: "Tannery",
+      1034: "Large ore smelter",
+      1035: "Charcoal burner",
+      1040: "Chicken farm",
+      1041: "Dairy",
+      1042: "Smokehouse",
+      1043: "Chicken farm",
+      1044: "Fish salter",
+      1045: "Fruit dryer",
+      1046: "Spice kitchen",
+      1047: "Pastry shop",
+      1048: "Sawmill",
+      1049: "Cooper",
+      1050: "Candle maker",
+      1051: "Nail smithy",
+      1052: "Paper mill",
+      1053: "Printing press",
+      1054: "Clay pit",
+      1055: "Brickworks",
+      1056: "Stone quarry",
+      1057: "Masonry yard",
+      1058: "Glassworks",
+      1059: "Furniture workshop",
+      1301: "Market hall",
+      1302: "Warehouse",
+      1310: "Meat, fish & dairy",
+      1311: "Produce & bakery",
+      1314: "Cloth & leather",
+      1315: "Tobacco & spices",
+      1320: "Chapel",
+      1321: "Church",
+      1325: "Church",
+      1330: "Cathedral",
+      1335: "Tavern",
+      1346: "School",
+      1347: "University",
+      1379: "University",
+    };
+    const colors = ["#146864", "#ad491d", "#625893", "#816316", "#3164a0"];
+    const town = $("town"),
+      slider = $("position"),
+      metric = $("metric"),
+      period = $("period");
+    const canvas = document.querySelector("canvas"),
+      ctx = canvas.getContext("2d");
+    const number = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 3 });
+    const clock = (t) =>
+      Math.floor(t / 30000) + "m " + String(Math.floor(t / 500) % 60).padStart(2, "0") + "s";
+    const stock = (r, id) => (r.goods[id]?.[0] ?? 0) / 256;
+    const charts = [
+      ranks.map((name, i) => [name, (r) => Math.floor(r.population64[i] / 64)]),
+      [
+        ["Sales", (r) => r.sales_rate],
+        ["Upkeep", (r) => r.upkeep],
+      ],
+      [["Gold", (r) => r.cash]],
+      [["Underfed homes", (r) => r.hungry]],
+      ...[
+        [41, 42, 43],
+        [26, 24, 40, 25, 45],
+      ].map((ids) => ids.map((id) => [names[id], (r) => stock(r, id)])),
+      [
+        ["Meat, fish & dairy", (r) => r.buildings[1310] || 0],
+        ["Produce & bakery", (r) => r.buildings[1311] || 0],
+      ],
+      [29, 68, 69].map((id) => [names[id], (r) => stock(r, id)]),
+      [29, 68, 69].map((id, i) => [names[id], (r) => r.drinks[i] / 256]),
+      [
+        ["Occupied", (r) => r.settlers.occupied],
+        ["Salt", (r) => r.settlers.salt],
+        ["Preserved food", (r) => r.settlers.preserved],
+        ["Tobacco or spices", (r) => r.settlers.luxuries],
+      ],
+      [
+        ["Occupied", (r) => r.settlers.occupied],
+        ["Vegetables", (r) => r.settlers.vegetables],
+        ["Cloth", (r) => r.settlers.cloth],
+        ["Leather", (r) => r.settlers.leather],
+        ["Citizen diet", (r) => r.settlers.citizen_diet],
+      ],
+      [
+        ["Occupied", (r) => r.settlers.occupied],
+        ["Tavern", (r) => r.settlers.tavern],
+        ["Chapel", (r) => r.settlers.chapel],
+        ["School", (r) => r.settlers.school],
+        ["Church", (r) => r.settlers.church],
+      ],
+    ];
+    for (const r of JSON.parse($("data").textContent)) {
+      const key = "Seat " + Number(r.seat) + " · Island " + Number(r.island);
+      if (!groups.has(key)) {
+        groups.set(key, []);
+        town.add(new Option(key, key));
+      }
+      groups.get(key).push(r);
+    }
+    // Omit unavailable measurements in older recordings.
+    for (const [index, missing] of [
+      [11, (r) => !r.settlers],
+      [10, (r) => r.settlers?.citizen_diet == null],
+      [9, (r) => !r.settlers],
+      [8, (r) => !r.drinks],
+    ]) {
+      if ([...groups.values()].some((list) => list.some(missing))) {
+        metric.remove(index);
+        charts.splice(index, 1);
+      }
+    }
+    let rows, points, values, height, bottom, csv;
+    function chart() {
+      const series = charts[metric.selectedIndex];
+      values = series.map(([, get]) => rows.map(get));
+      height = 1;
+      bottom = 0;
+      for (const line of values)
+        for (const y of line) {
+          height = Math.max(height, y);
+          bottom = Math.min(bottom, y);
+        }
+      const first = rows[0].tick,
+        duration = rows.at(-1).tick - first || 1;
+      points = rows.map((r) => (r.tick - first) / duration);
+      draw();
+    }
+    function draw() {
+      const w = canvas.clientWidth,
+        h = canvas.clientHeight,
+        d = devicePixelRatio;
+      canvas.width = w * d;
+      canvas.height = h * d;
+      ctx.scale(d, d);
+      const x = (i) => 58 + points[i] * (w - 70),
+        y = (v) => h - 26 - ((v - bottom) / (height - bottom)) * (h - 46);
+      ctx.font = "12px system-ui";
+      ctx.fillStyle = "#566860";
+      ctx.textAlign = "right";
+      for (let i = 0; i <= 4; i++) {
+        const v = bottom + ((height - bottom) * i) / 4;
+        ctx.fillText(number(v), 51, y(v) + 4);
+        ctx.fillStyle = "#e2dac7";
+        ctx.fillRect(58, y(v), w - 70, 1);
+        ctx.fillStyle = "#566860";
+      }
+      ctx.fillText(clock(rows.at(-1).tick), w - 10, h - 4);
+      ctx.textAlign = "left";
+      ctx.fillText(clock(rows[0].tick), 58, h - 4);
+      values.forEach((line, j) => {
+        ctx.strokeStyle = colors[j];
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        line.forEach((v, i) => {
+          if (!i || rows[i].income === null) ctx.moveTo(x(i), y(v));
+          else ctx.lineTo(x(i), y(v));
+        });
+        ctx.stroke();
+      });
+      const k = +slider.value;
+      ctx.fillStyle = "#213d3b";
+      ctx.fillRect(x(k), 12, 1, h - 34);
+      $("legend").replaceChildren(
+        ...values.map((line, j) => {
+          const el = document.createElement("span");
+          ctx.fillStyle = el.style.color = colors[j];
+          el.textContent = charts[metric.selectedIndex][j][0] + " " + number(line[k]);
+          ctx.beginPath();
+          ctx.arc(x(k), y(line[k]), 4, 0, Math.PI * 2);
+          ctx.fill();
+          return el;
+        }),
+      );
+    }
+    function show() {
+      const k = +slider.value,
+        r = rows[k];
+      $("time").textContent = "Game time " + clock(r.tick);
+      const stats = [
+        ["Residents", Math.floor(r.population64.reduce((a, b) => a + b) / 64)],
+        ["Underfed homes", r.hungry],
+        ["Treasury", r.cash],
+        ["Sales / min", r.sales_rate],
+        ["Upkeep / min", r.upkeep],
+        ["Net / min", r.sales_rate - r.upkeep],
+      ];
+      $("metrics").replaceChildren(
+        ...stats.map(([name, v]) => {
+          const box = document.createElement("div"),
+            label = document.createElement("strong");
+          label.textContent = number(v);
+          if (v < 0 || (name === "Underfed homes" && v)) label.className = "loss";
+          box.append(name, label);
+          return box;
+        }),
+      );
+
+      let start = 0;
+      if (+period.value) while (start < k && rows[start].tick < r.tick - period.value * 30000) start++;
+      const history = new Map();
+      for (let i = start; i <= k; i++) {
+        for (const key of Object.keys(rows[i].buildings)) {
+          if (!history.has(key))
+            history.set(key, [rows[start].buildings[key] || 0, 0, 0, r.buildings[key] || 0]);
+        }
+        if (i === start) continue;
+        for (const [key, counts] of history) {
+          const delta = (rows[i].buildings[key] || 0) - (rows[i - 1].buildings[key] || 0);
+          counts[delta > 0 ? 1 : 2] += Math.abs(delta);
+        }
+      }
+      const orders = $("orders");
+      orders.replaceChildren();
+      $("port").hidden = !r.orders?.length;
+      for (const q of r.orders ?? []) {
+        const row = orders.insertRow();
+        row.insertCell().textContent = (q.sale ? "Sell " : "Buy ") + (q.slot + 1);
+        row.insertCell().textContent = names[q.good];
+        row.insertCell().textContent = number(q.price);
+        row.insertCell().textContent = number(q.target / 256);
+        row.insertCell().textContent = number(stock(r, q.good));
+      }
+      const buildingsTable = $("buildings");
+      buildingsTable.replaceChildren();
+      for (const [key, counts] of history) {
+        const row = buildingsTable.insertRow(),
+          id = Number(key);
+        row.insertCell().textContent = (buildings[id] || "Building") + " · " + id;
+        for (const v of counts) row.insertCell().textContent = v ? number(v) : "–";
+      }
+      const first = rows[start],
+        totals = names.map(() => [0, 0, 0, 0]);
+      let receipts = 0,
+        costs = 0,
+        gaps = 0;
+      for (let i = start + 1; i <= k; i++) {
+        const item = rows[i];
+        if (item.income === null) gaps++;
+        receipts += item.income || 0;
+        costs += item.expense || 0;
+        for (const [g, a] of Object.entries(item.goods)) {
+          if (!Number.isInteger(+g) || !totals[+g]) continue;
+          for (let j = 1; j <= 3; j++) totals[+g][j] += a[j] / 256;
+        }
+      }
+      $("summary").textContent = [
+        clock(first.tick) + " – " + clock(r.tick),
+        number(receipts) + " gold received",
+        number(costs) + " upkeep",
+        number(r.capacity / 256) + " t capacity per good",
+        gaps + " missed intervals",
+      ].join("  ·  ");
+      csv = [["Goods", "Stock t", "Change t", "Made t", "Workshop use t", "Food bought t"]];
+      const body = document.querySelector("tbody");
+      body.replaceChildren();
+      for (let id = 1; id < names.length; id++) {
+        const now = stock(r, id),
+          data = [now, now - stock(first, id), ...totals[id].slice(1)];
+        if (!data.some(Boolean)) continue;
+        const row = body.insertRow();
+        row.insertCell().textContent = names[id];
+        for (const v of data) {
+          const cell = row.insertCell();
+          cell.textContent = v ? number(v) : "–";
+          if (v < 0) cell.className = "loss";
+        }
+        csv.push([names[id], ...data]);
+      }
+      draw();
+    }
+    function select() {
+      rows = groups.get(town.value);
+      slider.max = rows.length - 1;
+      slider.value = slider.max;
+      const events = [];
+      function event(name, check) {
+        const i = rows.findIndex(check);
+        if (i >= 0) events.push({ name, i });
+      }
+      ranks.forEach((name, i) => event(name, (r) => r.population64[i] >= 64));
+      for (const n of [30, 80, 125]) event(n + " pioneers", (r) => r.population64[0] >= n * 64);
+      for (const n of [25, 50]) event(n + " settlers", (r) => r.population64[1] >= n * 64);
+      for (const id of [1310, 1311, 1335, 1320, 1042, 1043])
+        event(buildings[id], (r) => r.buildings[id] > 0);
+      event("First salt bid", (r) => r.orders?.some((q) => !q.sale && q.good === 28));
+      event("Salt delivered to settlers", (r) => r.settlers?.salt > 0);
+      event("Preserved food at home", (r) => r.settlers?.preserved > 0);
+      event("First citizen diet", (r) => r.settlers?.citizen_diet > 0);
+      event("First food shortage", (r) => r.hungry > 0);
+      $("events").replaceChildren(
+        ...events
+          .sort((a, b) => a.i - b.i)
+          .map(({ name, i }) => {
+            const button = document.createElement("button");
+            button.textContent = name + " · " + clock(rows[i].tick);
+            button.onclick = () => {
+              slider.value = i;
+              show();
+            };
+            return button;
+          }),
+      );
+      chart();
+      show();
+    }
+    canvas.onclick = (e) => {
+      const p = (e.offsetX - 58) / (canvas.clientWidth - 70);
+      slider.value = points.reduce(
+        (best, n, i) => (Math.abs(n - p) < Math.abs(points[best] - p) ? i : best),
+        0,
+      );
+      show();
+    };
+    $("save").onclick = () => {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(
+        new Blob([csv.map((row) => row.join(",")).join("\r\n")], { type: "text/csv" }),
+      );
+      link.download =
+        "goods-" + rows[0].seat + "-" + rows[0].island + "-" + rows[slider.value].tick + ".csv";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    };
+    town.onchange = select;
+    slider.oninput = period.onchange = show;
+    metric.onchange = chart;
+    window.onresize = draw;
+    select();
+  </script>
+</html>

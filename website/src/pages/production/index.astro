@@ -1,0 +1,12 @@
+---
+import Shell from "../../components/Shell.astro"
+import Heading from "../../components/Heading.astro"
+import Directory from "../../components/Directory.astro"
+const summary =
+  "Choose a building to calculate its inputs and outputs, then follow each product to the next workshop."
+---
+
+<Shell title="Production planner" active="production" description={summary}>
+  <Heading title="Production planner" summary={summary} image={4} />
+  <Directory production />
+</Shell>

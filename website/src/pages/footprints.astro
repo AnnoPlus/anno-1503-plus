@@ -1,0 +1,248 @@
+---
+import Shell from "../components/Shell.astro"
+import { art, models } from "../lib/art"
+import { buildings, url } from "../lib/game"
+import { RotateCw, Grid2x2, Download, ChevronRight } from "lucide-astro"
+
+const list = art.rebuilt.map((id) => {
+  const item = models.get(id)!
+  const lot = buildings.find((b) => b.id === id)!.lot
+  const bottom = (art.anchors as Record<string, number>)[id]
+  return { item, lot, bottom }
+})
+---
+
+<Shell
+  title="Building footprints"
+  active="artwork"
+  description="Compare the space needed by eight Plus buildings. Rotate the yards and see the tiles reserved for each one."
+>
+  <article class="wrap yards">
+    <a class="overline" href={url("artwork/")}>
+      Game artwork
+    </a>
+    <h1>Building footprints</h1>
+    <p>
+      Every building is shown at the same scale. Switch to the tile grid to plan room for roads and
+      deliveries.
+    </p>
+    <div class="tools">
+      <button class="button" id="rotate">
+        <RotateCw size={17} /> Rotate all
+      </button>
+      <button class="button secondary" id="grid" aria-pressed="false">
+        <Grid2x2 size={17} /> Tile grid
+      </button>
+      <button class="button secondary" id="pause">
+        Pause animation
+      </button>
+      <a href={url("artwork/#originals")}>
+        Original artwork <ChevronRight size={17} />
+      </a>
+    </div>
+    <div class="yards-list">
+      {list.map(({ item, lot, bottom }) => (
+        <section data-views={JSON.stringify(item)}>
+          <header>
+            <h2>
+              <a href={item.href}>{item.name}</a>
+            </h2>
+            <strong>{lot.join(" × ")}</strong>
+          </header>
+          <div class="yard" style={"--bottom:" + (88 - bottom) + "px"}>
+            {[lot, [...lot].reverse()].map(([w, h], i) => (
+              <svg
+                class={i ? "turned" : "front"}
+                viewBox="-172 -172 344 260"
+                role="img"
+                aria-label={w + " × " + h + " tiles"}
+              >
+                {Array.from({ length: w * h }, (_, n) => {
+                  const x = (n % w) - (w - 1) / 2,
+                    y = Math.floor(n / w) - (h - 1) / 2
+                  return (
+                    <path
+                      transform={"translate(" + 40 * (x - y) + " " + 20 * (x + y) + ")"}
+                      d="M0 -20 40 0 0 20 -40 0Z"
+                    />
+                  )
+                })}
+              </svg>
+            ))}
+            <img alt={item.name} src={item.frames[0]} />
+          </div>
+          <footer>
+            <span>{lot[0] * lot[1]} tiles</span>
+            <a download href={item.frames[0]}>
+              <Download size={15} /> Download PNG
+            </a>
+          </footer>
+        </section>
+      ))}
+    </div>
+  </article>
+</Shell>
+<script>
+  import type { Drawing } from "../lib/art"
+  const root = document.querySelector<HTMLElement>(".yards")!
+  const pause = root.querySelector<HTMLButtonElement>("#pause")!
+  const grid = root.querySelector<HTMLButtonElement>("#grid")!
+  let turn = 0,
+    playing = !matchMedia("(prefers-reduced-motion: reduce)").matches
+  function paint() {
+    root.classList.toggle("rotated", !!(turn % 2))
+    pause.textContent = playing ? "Pause animation" : "Play animation"
+    root.querySelectorAll<HTMLElement>("[data-views]").forEach((cell) => {
+      const item: Drawing = JSON.parse(cell.dataset.views!)
+      const image = cell.querySelector("img")!
+      const file = playing && item.motion ? item.motion[turn] : item.frames[turn]
+      image.src = file
+      cell.querySelector<HTMLAnchorElement>("[download]")!.href = file
+      const size = cell.querySelector<SVGElement>(turn % 2 ? ".turned" : ".front")!.ariaLabel!
+      cell.querySelector("strong")!.textContent = size.replace(" tiles", "")
+    })
+  }
+  root.querySelector<HTMLButtonElement>("#rotate")!.onclick = () => {
+    turn = (turn + 1) % 4
+    paint()
+  }
+  grid.onclick = () => grid.setAttribute("aria-pressed", String(root.classList.toggle("show-grid")))
+  pause.onclick = () => {
+    playing = !playing
+    paint()
+  }
+  paint()
+</script>
+<style>
+  .yards {
+    padding: 42px 0 65px;
+  }
+  h1 {
+    font-size: clamp(35px, 5vw, 56px);
+    margin: 7px 0;
+  }
+  .tools,
+  .tools a,
+  section header,
+  section footer,
+  section footer a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tools {
+    flex-wrap: wrap;
+    margin: 20px auto 24px;
+    gap: 12px;
+  }
+  .tools a,
+  section footer a {
+    color: var(--red);
+    font-weight: 600;
+  }
+  .tools button {
+    min-height: 43px;
+    padding: 4px 15px;
+  }
+  .tools [aria-pressed="true"] {
+    background: var(--sea);
+    color: white;
+  }
+  .yards-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(345px, 100%), 1fr));
+    gap: 16px;
+  }
+  section {
+    border: 1px solid var(--rim);
+    border-radius: 5px;
+    background: linear-gradient(#fffdf6aa, #f4e7cbaa);
+    min-width: 0;
+  }
+  section header,
+  section footer {
+    justify-content: space-between;
+    padding: 15px 19px;
+  }
+  section header {
+    background: none;
+    position: static;
+    color: var(--ink);
+    height: auto;
+    box-shadow: none;
+    border: 0;
+  }
+  section footer {
+    color: var(--body);
+    font-size: 15px;
+    border-top: 1px solid var(--rim);
+    background: #fffaf0;
+    margin: 0;
+  }
+  section h2 {
+    font-size: 24px;
+  }
+  section h2 a:hover,
+  section footer a:hover {
+    text-decoration: underline;
+  }
+  section strong {
+    color: var(--red);
+    font-size: 18px;
+    white-space: nowrap;
+  }
+  .yard {
+    height: 260px;
+    position: relative;
+    margin: 0 auto 10px;
+    overflow: hidden;
+  }
+  .yard svg,
+  .yard img {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .yard svg {
+    height: 260px;
+    width: 344px;
+    max-width: none;
+    bottom: 0;
+    fill: #d1d1a2;
+    stroke: #9b996e;
+    stroke-width: 1.2;
+  }
+  .yard img {
+    bottom: var(--bottom);
+    max-width: none;
+  }
+  .turned,
+  .rotated .front {
+    display: none;
+  }
+  .rotated .turned {
+    display: block;
+  }
+  .show-grid img {
+    opacity: 0.13;
+  }
+  .show-grid svg {
+    stroke: #7e7b45;
+    fill: #ccc886;
+  }
+  @media (max-width: 375px) {
+    .yard {
+      transform: scale(0.88);
+      overflow: visible;
+    }
+    .yards-list section {
+      overflow: hidden;
+    }
+    .tools button {
+      padding: 6px 9px;
+    }
+    section h2 {
+      font-size: 21px;
+    }
+  }
+</style>

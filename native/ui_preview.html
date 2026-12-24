@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anno 1503 Plus · Interface workshop</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--edge:#38423f;--gold:#edc684;--paper:#f0e9d8;--muted:#a9b5af;--mint:#8edfc2}
+body{margin:0;background:#131b1a;color:var(--paper);font:14px/1.5 system-ui}
+h1,h2,h3{font:normal 28px Georgia,serif;margin:0}h1{font-size:23px;color:var(--gold)}
+h3{font-size:19px} a{color:var(--mint);text-underline-offset:4px}
+header,footer,.row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header{padding:18px 26px;background:#1f2c29;border-bottom:1px solid var(--edge)}
+header p{margin:0 0 0 auto;overflow-wrap:anywhere;max-width:65vw}
+.ok{color:var(--mint)}.bad{color:#ffac98}
+small,footer,aside,.note{color:var(--muted)}
+small{font-size:12px}
+#shell{display:grid;grid-template-columns:246px minmax(0,1fr)}
+aside{background:#192321;border-right:1px solid var(--edge);padding:18px 12px;height:calc(100vh - 65px);overflow:auto;position:sticky;top:0}
+article{padding:20px 28px;min-width:0}
+input,select,button{accent-color:var(--gold);font:inherit;background:#263331;color:var(--paper);padding:7px 10px;border:1px solid #485551;border-radius:5px;max-width:100%}
+button,select,label,input[type=range]{cursor:pointer}
+button:hover,a:hover{color:white;background:#34443f}
+button:disabled{opacity:.5;cursor:default}
+#search{width:100%;background:#101917}
+nav button{background:transparent;display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;border:0;padding:5px 10px}
+nav button[aria-current=true]{background:#36463e;color:var(--gold);box-shadow:inset 3px 0 var(--gold)}
+h4{letter-spacing:.14em;text-transform:uppercase;font-size:10px;color:var(--gold);margin:18px 10px 6px}
+#warning{background:#272c24;text-align:left;font-size:12px;color:var(--gold);padding:8px 10px;border-top:1px solid var(--edge);margin-top:12px;cursor:pointer}
+#chooser{margin:16px 0;gap:6px}
+#chooser label:first-of-type{margin-left:auto}
+#zoom{width:95px;vertical-align:middle}
+#state{min-width:min(230px,60%);max-width:100%}
+#viewport{overflow:auto;background:radial-gradient(ellipse at 50% 30%,#253330,transparent 90%),#101715;border:1px solid var(--edge);border-radius:8px}
+main{width:max-content;min-width:100%;display:flex;gap:30px;justify-content:center;align-items:start;padding:22px}
+figure{margin:0;display:grid;gap:12px;justify-items:center}
+canvas,img{display:block;image-rendering:pixelated;box-shadow:0 4px 12px #070d0c77}
+canvas{cursor:crosshair}
+figure a{font-size:12px}
+figcaption{font-size:12px;letter-spacing:.03em;color:#d0d6ce}
+#readout{min-height:38px;font:13px/1.6 monospace;color:var(--gold);padding:10px 0}
+#details{font-size:13px;margin:6px 0}
+#details:empty{display:none}
+footer{padding:13px 0;border-top:1px solid var(--edge);font-size:13px}
+#source{font-family:monospace}
+#controls{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px}
+#controls button{font-size:12px;padding:3px 8px}
+#controls button.active{border-color:var(--gold);color:var(--gold)}
+@media(max-width:850px){#shell{display:block}aside{height:auto;position:static;border:0}nav{display:flex;overflow:auto;margin-top:8px}nav button{width:auto;white-space:nowrap;gap:8px}h4{display:none}header p{margin:0;max-width:100%}article,header{padding:14px}#chooser label:first-of-type{margin-left:0}}
+</style>
+<header><h1>Anno 1503 Plus</h1><small>Interface workshop</small><a href="houses.html">Edit house layouts</a><p class="{{state}}" role="status"></p></header>
+<div id="shell">
+<aside>
+<input type="search" id="search" aria-label="Search panels, states and goods" placeholder="Find a panel or good…">
+<nav aria-label="Interface panels"></nav>
+<button type="button" id="warning" hidden></button>
+</aside>
+<article>
+<h2></h2>
+<div id="details"></div>
+<div class="row" id="chooser">
+<button id="prev" aria-label="Previous state">‹</button>
+<select id="state" aria-label="Panel state"></select>
+<button id="next" aria-label="Next state">›</button>
+<small id="count"></small>
+<label><input id="boxes" type="checkbox"> Show bounds</label>
+<label>Zoom <input id="zoom" type="range" min="1" max="4" value="1"> <output>1×</output></label>
+</div>
+<div id="viewport"><main></main></div>
+<div id="readout" aria-live="polite"></div>
+<div id="controls"></div>
+<footer><span id="source"></span><span id="related"></span></footer>
+<small>Offline layout study. Stock, fonts and unlocked goods are examples. Check animation, clicks, text and layering in Anno.</small>
+</article></div>
+<script>
+const {pages,assets,warnings,mode}={{catalog}};
+const $=s=>document.querySelector(s), zoom=$('#zoom'),boxes=$('#boxes'),state=$('#state'),search=$('#search');
+const current='{{version}}', statusLine=$('header p'), main=$('main');
+statusLine.textContent={{status}};
+let selected=0,active=0,epoch=0,timer,marked='',matches=[];
+const last=window.name.split(',');
+if(last[0]==='anno-preview'){
+  boxes.checked=last[1]==='true'; zoom.value=last[2];
+  selected=Number(last[3])||0; active=Number(last[4])||0;
+  search.value=decodeURIComponent(last[5]||'');
+  window.name='';
+}
+const url=key=>'data:image/png;base64,'+assets[key];
+function node(parent,tag,value,cls){
+  const el=document.createElement(tag); if(value!==undefined)el.textContent=value;
+  if(cls)el.className=cls;parent.append(el);return el;
+}
+function link(parent,label,src,name){
+  const a=node(parent,'a',label);a.href=src;a.download='Anno-1503-'+name+'.png';return a;
+}
+function navigate(){
+  const nav=$('nav');nav.replaceChildren();let group='',first;
+  const query=search.value.trim().toLowerCase();
+  matches=pages.map((p,i)=>{
+    const ids=p.states.flatMap((s,j)=>{
+      const labels=s.views.flatMap(v=>v.boxes.map(b=>b[0]));
+      return [p.title,p.group,s.name,...labels].join(' ').toLowerCase().includes(query)?[j]:[];
+    });
+    if(!ids.length)return [];
+    if(first===undefined)first=i;
+    if(group!==p.group){group=p.group;node(nav,'h4',group)}
+    const button=node(nav,'button',p.title.replace('Production · ',''));
+    if(p.title.startsWith('Production'))button.firstChild.textContent+=' · output';
+    node(button,'small',ids.length);
+    button.setAttribute('aria-current',i===selected);
+    button.onclick=()=>{selected=i;active=ids[0];navigate()};
+    return ids;
+  });
+  if(first===undefined){node(nav,'small','No matching panels');return}
+  if(!matches[selected]?.length){selected=first;active=matches[first][0];return navigate()}
+  if(!matches[selected].includes(active))active=matches[selected][0];
+  state.replaceChildren();
+  matches[selected].forEach(i=>state.add(new Option(pages[selected].states[i].name,i)));
+  state.value=active;draw();
+}
+const cache=new Map();
+async function load(key){
+  if(!cache.has(key)){
+    const img=new Image();img.src=url(key);
+    cache.set(key,img.decode().then(()=>img));
+  }
+  return cache.get(key);
+}
+function inspect(box){
+  $('#readout').textContent=box?box[0]+'   ·   x '+box[1]+'   y '+box[2]+'   ·   '+box[3]+' × '+box[4]+' px':
+    'Point at a control for dimensions. Click to highlight it across sizes.';
+}
+async function draw(){
+  clearInterval(timer);const ticket=++epoch;
+  const p=pages[selected],s=p.states[active];
+  main.style.flexDirection=s.live && s.views[0].w>500?'column':'row';
+  marked='';inspect(null);
+  const position=state.selectedIndex+1;
+  $('#count').textContent=position+' / '+state.length;
+  $('#prev').disabled=position===1;$('#next').disabled=position===state.length;
+  $('h2').textContent=p.title;
+  $('#source').textContent=p.source+' · '+mode;
+  const details=$('#details'),controls=$('#controls'),related=$('#related');
+  details.replaceChildren();controls.replaceChildren();related.replaceChildren();main.replaceChildren();
+  if(s.errors.length)node(details,'div',s.errors.join(' · '),'bad');
+  if(s.warning)node(details,'div',s.warning,'bad');
+  if(s.note)node(details,'div',s.note,'note');
+  if(s.live){
+    const figure=node(main,'figure');
+    node(figure,'figcaption',s.checks?s.checks+' regions checked · live':'Live reference');
+    const img=node(figure,'img');img.src=url(s.live);img.alt=s.name+' in Anno';
+    link(figure,'Download original PNG',url(s.live),s.live.replace(/[^\w-]/g,'-'));
+    if(selected===0 && pages[1].states[0].live){
+      link(related,'Download original PNG · fertility',url(pages[1].states[0].live),'fertility');
+    }
+  }
+  const views=await Promise.all(s.views.map(async (v,i)=>{
+    const fig=node(main,'figure');
+    node(fig,'figcaption',(v.name||(i?'Compact':'Preview'))+' · '+v.w+' × '+v.h);
+    const c=node(fig,'canvas');c.width=v.w;c.height=v.h;
+    c.setAttribute('aria-label',s.name);c.setAttribute('role','img');
+    const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;
+    const layers=await Promise.all(v.layers.map(([k])=>load(k)));
+    const frames=await Promise.all((v.animation||[]).map(load));
+    let frame=0;
+    function paint(clean=false){
+      ctx.clearRect(0,0,v.w,v.h);
+      v.layers.forEach(([,x,y,w,h],j)=>ctx.drawImage(frames[frame]||layers[j],x,y,w,h));
+      if(clean)return;
+      for(const [name,x,y,w,h] of v.boxes){
+        if(!boxes.checked && name!==marked)continue;
+        ctx.strokeStyle=name===marked?'#fff567':'#42ffd5';
+        ctx.strokeRect(x+.5,y+.5,w-1,h-1);
+      }
+    }
+    const a=link(fig,'Download preview','#',p.title.replace(/\W+/g,'-')+'-'+active+'-'+i);
+    a.onclick=()=>{paint(true);a.href=c.toDataURL();paint()};
+    function hit(e){
+      const r=c.getBoundingClientRect(),x=(e.clientX-r.left)*v.w/r.width,y=(e.clientY-r.top)*v.h/r.height;
+      return v.boxes.find(([,l,t,w,h])=>x>=l&&x<l+w&&y>=t&&y<t+h);
+    }
+    c.onmousemove=e=>inspect(hit(e));c.onmouseleave=()=>inspect(v.boxes.find(b=>b[0]===marked));
+    c.onclick=e=>mark(hit(e));
+    paint();
+    return {paint,step:()=>{if(frames.length){frame=(frame+1)%frames.length;paint()}}};
+  }));
+  if(ticket!==epoch)return;
+  function mark(box){
+    marked=box&&box[0]!==marked?box[0]:'';
+    inspect(marked?box:null);
+    controls.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.textContent===marked));
+    views.forEach(v=>v.paint());
+  }
+  boxes.onchange=()=>{main.classList.toggle('bounds',boxes.checked);views.forEach(v=>v.paint())};
+  boxes.onchange();
+  if(s.views.some(v=>v.animation))timer=setInterval(()=>views.forEach(v=>v.step()),130);
+  const seen=new Set();
+  for(const box of s.views[0].boxes){
+    if(seen.has(box[0]))continue;
+    seen.add(box[0]);const btn=node(controls,'button',box[0]);
+    btn.onclick=()=>mark(box);
+  }
+  main.dataset.ready=ticket;
+}
+if(warnings.length){
+  const warning=$('#warning');warning.hidden=false;warning.textContent='⚠ '+warnings.join(' ');
+  warning.onclick=()=>{search.value='';selected=pages.findIndex(p=>p.states.some(s=>s.warning));active=0;navigate()};
+}
+zoom.oninput=()=>{main.style.zoom=zoom.value;$('output').textContent=zoom.value+'×'};
+zoom.oninput();
+state.onchange=()=>{active=Number(state.value);draw()};
+$('#prev').onclick=()=>{state.selectedIndex--;state.onchange()};
+$('#next').onclick=()=>{state.selectedIndex++;state.onchange()};
+search.oninput=navigate;
+navigate();
+function updated([revision,message,bad,ready]){
+  if(current===revision)return;
+  if(!ready){statusLine.textContent=message;statusLine.className='bad';return}
+  window.name=['anno-preview',boxes.checked,zoom.value,selected,active,encodeURIComponent(search.value)].join(',');
+  location.reload();
+}
+if({{watch}})setInterval(()=>{
+  const script=document.createElement('script');
+  script.src='revision.js?v='+Date.now();
+  script.onload=script.onerror=()=>script.remove();
+  document.head.append(script);
+},700);
+</script>
+</html>

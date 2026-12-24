@@ -1,0 +1,17 @@
+name: Core
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - run: cargo +stable fmt --check
+      - run: cargo +stable clippy --locked --all-targets -- -D warnings
+      - run: cargo +stable test --locked
+      - run: python3 native/test_ai.py
+      - run: |
+          cc -std=c11 -O2 -fno-strict-aliasing native/test_household.c -o target/test_household
+          target/test_household

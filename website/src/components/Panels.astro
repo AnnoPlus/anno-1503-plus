@@ -1,0 +1,78 @@
+---
+import { panels, nativeURL } from "../lib/art"
+import { Download } from "lucide-astro"
+const start = panels.findIndex((p) => p.title === "Food stands")
+---
+
+{panels.length > 0 && (
+  <section id="interface" data-panels={JSON.stringify(panels)} data-folder={nativeURL("")}>
+    <div class="section-title">
+      <h2>In-game interface</h2>
+      <i></i>
+      <span>Local preview</span>
+    </div>
+    <p>
+      These previews use your installed textures and sample inventories. Select a panel to compare its
+      different states.
+    </p>
+    <div class="panel-select">
+      <label>
+        Panel
+        <select id="choose-panel">
+          {panels.map((p, i) => (
+            <option value={i} selected={i === start}>
+              {p.group} · {p.title}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Example<select id="choose-example"></select>
+      </label>
+    </div>
+    <div class="examples"></div>
+    <template id="panel-example">
+      <figure>
+        <figcaption />
+        <img alt="" />
+        <a download>
+          <Download size={15} /> Download PNG
+        </a>
+      </figure>
+    </template>
+  </section>
+)}
+<script>
+  const root = document.querySelector<HTMLElement>("#interface")
+  if (root) {
+    const panels: typeof import("../lib/art").panels = JSON.parse(root.dataset.panels!)
+    const select = root.querySelector<HTMLSelectElement>("#choose-panel")!
+    const example = root.querySelector<HTMLSelectElement>("#choose-example")!
+    const template = root.querySelector<HTMLTemplateElement>("template")!
+    const show = () => {
+      const images = root.querySelector(".examples")!
+      const state = panels[Number(select.value)].states[Number(example.value)]
+      images.replaceChildren(
+        ...state.views.map((v) => {
+          const el = template.content.firstElementChild!.cloneNode(true) as HTMLElement
+          const src = root.dataset.folder + v.file
+          el.querySelector("figcaption")!.textContent = v.name
+          const img = el.querySelector("img")!
+          img.src = src
+          img.alt = state.name + " · " + v.name
+          el.querySelector("a")!.href = src
+          return el
+        }),
+      )
+    }
+    const change = () => {
+      example.replaceChildren(
+        ...panels[Number(select.value)].states.map((s, i) => new Option(s.name, String(i))),
+      )
+      show()
+    }
+    select.onchange = change
+    example.onchange = show
+    change()
+  }
+</script>

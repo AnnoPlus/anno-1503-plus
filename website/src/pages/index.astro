@@ -1,0 +1,129 @@
+---
+import { models } from "../lib/art"
+import Shell from "../components/Shell.astro"
+import DiscordIcon from "../components/DiscordIcon.astro"
+import { chapters, chapterPath } from "../lib/guide"
+import { url, art, goods, buildings, discord } from "../lib/game"
+import { ArrowRight, ArrowUpRight, BookOpen, ChevronRight, Boxes, Anvil } from "lucide-astro"
+---
+
+<Shell
+  title="Player’s handbook"
+  active="home"
+  description="A player’s guide to Anno 1503 Plus, from your first warehouse to thriving trade routes, advanced industry and multiplayer."
+>
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-copy">
+        <div class="kicker">
+          <i></i> Player’s handbook <i></i>
+        </div>
+        <h1>
+          Anno 1503 <em>Plus</em>
+        </h1>
+        <p>
+          Settle new islands, master production chains and build a trading empire. Your guide to the fan
+          expansion for Anno 1503 History Edition.
+        </p>
+        <div class="actions">
+          <a class="button" href={chapterPath(chapters[0])}>
+            <BookOpen size={19} />
+            Getting started
+          </a>
+          <a class="button secondary" href={url("production/")}>
+            Explore production
+            <ArrowRight size={18} />
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div class="rule">
+    <img src={url("rose.svg")} alt="" width="43" height="43" />
+  </div>
+  <section class="wrap sampler">
+    <div class="section-title">
+      <h2>Inside the game</h2>
+      <i></i>
+      <a href={url("artwork/")}>
+        All artwork <ArrowRight size={17} />
+      </a>
+    </div>
+    <div>
+      {[825, 826, 1043, 1041, 1053, 1059]
+        .map((n) => models.get(n))
+        .filter((item) => !!item)
+        .map((item) => (
+          <a href={item.href}>
+            <img src={item.frames[0]} alt="" />
+            <strong>{item.name}</strong>
+          </a>
+        ))}
+    </div>
+  </section>
+  <section class="wrap directory" id="chapters-list">
+    <div class="section-title">
+      <h2>Guide chapters</h2>
+      <i></i>
+      <span>{chapters.length} chapters</span>
+    </div>
+    <div class="chapter-grid">
+      {chapters.map((c, i) => (
+        <a class="chapter" href={chapterPath(c)}>
+          <div class="plate" style={art(c.image)}></div>
+          <div>
+            <small>Chapter {String(i + 1).padStart(2, "0")}</small>
+            <h3>{c.title}</h3>
+            <p>{c.summary}</p>
+          </div>
+          <ChevronRight class="go" size={18} />
+        </a>
+      ))}
+    </div>
+  </section>
+  <section class="wrap library">
+    <div class="section-title">
+      <h2>Quick reference</h2>
+      <i></i>
+    </div>
+    <div class="ref-links">
+      <a href={url("goods/")}>
+        <Boxes />
+        <div>
+          <h3>Goods directory</h3>
+          <p>Find suppliers, uses and market prices for {goods.length} goods.</p>
+        </div>
+        <ArrowRight />
+      </a>
+      <a href={url("production/")}>
+        <Anvil />
+        <div>
+          <h3>Production planner</h3>
+          <p>Calculate inputs and outputs for {buildings.length} buildings.</p>
+        </div>
+        <ArrowRight />
+      </a>
+    </div>
+  </section>
+  <section class="wrap community">
+    <div class="section-title">
+      <h2>Community</h2>
+      <i></i>
+    </div>
+    <a class="community-card" href={discord} target="_blank" rel="noopener noreferrer">
+      <span class="community-badge">
+        <DiscordIcon size={30} />
+      </span>
+      <div>
+        <h3>Join the Anno 1503 Plus Discord</h3>
+        <p>
+          Ask questions, share settlements, report bugs, follow updates and arrange multiplayer games.
+        </p>
+      </div>
+      <span class="button">
+        Join Discord
+        <ArrowUpRight size={18} />
+      </span>
+    </a>
+  </section>
+</Shell>

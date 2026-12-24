@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>House layouts · Anno 1503 Plus</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--edge:#42534f;--gold:#edc684;--paper:#f0e9d8;--mint:#8edfc2}
+body{margin:0 auto;max-width:1120px;padding:20px;background:#131b1a;color:var(--paper);font:14px/1.5 system-ui}
+h1,h2{font:normal 26px Georgia,serif;margin:0;color:var(--gold)}
+h2{font-size:21px}
+header,nav,.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between}
+nav{padding:10px 0;margin:10px 0 18px;border-block:1px solid var(--edge)}
+a{color:var(--mint);text-underline-offset:4px}
+button,input,select{accent-color:var(--gold);font:inherit;background:#263331;color:var(--paper);padding:6px 10px;border:1px solid var(--edge);border-radius:5px}
+button,select{cursor:pointer}
+button:hover,a:hover{color:white;background:#34443f}
+button:disabled{opacity:.45;cursor:default}
+input[type=number]{width:75px}
+small,p{color:#b4c6c1;font-size:13px}
+main{display:flex;align-items:start;gap:28px;flex-wrap:wrap;justify-content:center}
+aside{background:#1d2b28;padding:20px;border:1px solid var(--edge);border-radius:8px;max-width:314px}
+aside select{width:100%;margin-bottom:14px}
+figure{margin:0;text-align:center}figcaption{margin-bottom:8px}
+.panel{position:relative;box-shadow:0 6px 20px #0006;isolation:isolate;touch-action:none;margin-bottom:12px}
+.panel img{position:absolute;image-rendering:pixelated;user-select:none;pointer-events:none}
+.part{position:absolute;cursor:move;z-index:1}
+.part:hover,.selected{outline:2px solid var(--mint);outline-offset:1px}
+.selected{outline-color:var(--gold)}
+#status{color:var(--mint);display:block;margin:14px 0}
+#status.warn{color:#ffc19e}
+#export{background:var(--gold);color:#241906;font-weight:600;width:100%;margin:12px 0 0}
+#notes{width:100%;background:#131b1a;border:1px solid var(--edge);border-radius:4px;padding:8px;color:inherit;font:inherit;resize:vertical}
+hr{border:0;border-top:1px solid var(--edge);margin:18px 0}
+@media(max-width:930px){aside{order:-1;max-width:none;flex-basis:100%}}
+</style>
+<header><h1>Anno 1503 Plus · House layouts</h1><small>Browser draft · No changes to the game</small></header>
+<nav>
+<label>House <select id="rank"></select></label>
+<label>Example <select id="example"></select></label>
+<label>Size <select id="size"><option>Standard</option><option>Compact</option></select></label>
+<label><input id="before" type="checkbox"> Show original layout</label>
+</nav>
+<main>
+<figure><figcaption>Overview</figcaption><div class="panel"></div><button>Download original PNG</button></figure>
+<figure><figcaption>Food details</figcaption><div class="panel"></div><button>Download original PNG</button></figure>
+<aside>
+<h2>Adjust the layout</h2>
+<p>Drag an item in either view. Shared controls move together. Each rank keeps its own draft across both sizes.</p>
+<p>Gold outlines show foods that can supply a missing group.</p>
+<label>Selected item <select id="item"></select></label>
+<div class="row"><label>Move X <input type="number" step="1" id="dx"></label><label>Y <input type="number" step="1" id="dy"></label></div>
+<p>Offsets use standard pixels. Arrow keys move one pixel. Hold Shift to move five.</p>
+<div class="row"><button id="reset">Reset item</button><button id="undo">Undo</button></div>
+<small role="status" id="status"></small>
+<hr>
+<label>Feedback for all ranks<textarea id="notes" rows="3" placeholder="What should change?"></textarea></label>
+<button id="export">Download layout and notes</button>
+<p id="storage">Edits stay in this browser. Share the downloaded JSON to request an in-game change.</p>
+</aside>
+</main>
+<script>
+const {states,assets}={{data}};
+const $=s=>document.querySelector(s),panels=[...document.querySelectorAll('.panel')];
+const rank=$('#rank'),example=$('#example'),size=$('#size'),item=$('#item'),before=$('#before');
+const key='anno1503plus.houseDraft.v2',historyStack=[];
+let draft={moves:{},notes:''},selected='Food row',views=[],drag=null;
+try{draft=JSON.parse(localStorage.getItem(key))||draft}catch{}
+function save(){
+  try{localStorage.setItem(key,JSON.stringify(draft))}
+  catch{$('#storage').textContent='Storage unavailable. Download this draft to keep your changes.'}
+}
+function options(el,values,value){
+  el.replaceChildren(...values.map(t=>new Option(t,t)));
+  if(values.includes(value))el.value=value;
+}
+function offset(name){
+  return before.checked?[0,0]:draft.moves[rank.value]?.[name]||[0,0];
+}
+function choose(name){
+  selected=name;item.value=name;
+  document.querySelectorAll('.part').forEach(p=>p.classList.toggle('selected',p.dataset.name===name&&!before.checked));
+  const [x,y]=offset(name);
+  $('#dx').value=x;$('#dy').value=y;
+  $('#reset').disabled=before.checked||(!x&&!y);
+  $('#undo').disabled=before.checked||!historyStack.length;
+  for(const el of [$('#dx'),$('#dy'),item])el.disabled=before.checked;
+}
+function paint(){
+  const compact=size.selectedIndex===1,scale=compact?25/32:1;
+  const warnings=new Set();
+  for(const {panel,layers} of views){
+    const bounds=new Map();
+    for(const {img,name,x,y,w,h} of layers){
+      const [dx,dy]=offset(name),left=x+Math.round(dx*scale),top=y+Math.round(dy*scale);
+      img.style.left=left+'px';img.style.top=top+'px';
+      if(!name)continue;
+      const b=bounds.get(name)||[left,top,left+w,top+h];
+      bounds.set(name,[Math.min(left,b[0]),Math.min(top,b[1]),Math.max(left+w,b[2]),Math.max(top+h,b[3])]);
+    }
+    const seen=[];
+    for(const [name,[l,t,r,b]] of bounds){
+      const el=panel.parts.get(name);
+      Object.assign(el.style,{left:l+'px',top:t+'px',width:(r-l)+'px',height:(b-t)+'px'});
+      if(l<0||t<0||r>panel.clientWidth||b>panel.clientHeight)warnings.add(name+' outside panel');
+      for(const [other,x,y,end,bottom] of seen)
+        if(Math.min(end,r)>Math.max(x,l)&&Math.min(bottom,b)>Math.max(y,t))warnings.add(name+' overlaps '+other);
+      seen.push([name,l,t,r,b]);
+    }
+  }
+  $('#status').classList.toggle('warn',warnings.size>0);
+  $('#status').textContent=before.checked?'Showing the original. Untick to edit.':warnings.size?[...warnings].slice(0,3).join(' · '):'No overlap between editable items in these views.';
+  choose(selected);
+}
+function move(name,x,y,record=true){
+  if(before.checked||!Number.isFinite(x)||!Number.isFinite(y))return;
+  const [ox,oy]=offset(name);
+  x=Math.round(Math.max(-245,Math.min(245,x)));y=Math.round(Math.max(-681,Math.min(681,y)));
+  if(x===ox&&y===oy)return;
+  if(record)historyStack.push([name,ox,oy]);
+  const moves=draft.moves[rank.value]??={};
+  if(x||y)moves[name]=[x,y];else delete moves[name];
+  save();paint();
+}
+function mount(){
+  const candidates=states.filter(s=>s.rank===rank.value);
+  options(example,[...new Set(candidates.map(s=>s.example))],example.value);
+  const names=new Set();
+  views=panels.map((panel,i)=>{
+    const state=candidates.find(s=>s.example===example.value&&s.detail===Boolean(i));
+    const compact=size.selectedIndex===1;
+    panel.replaceChildren();panel.parts=new Map();
+    panel.style.width=(compact?191:245)+'px';panel.style.height=(compact?532:681)+'px';
+    const layers=state.sizes[size.selectedIndex].map(([key,name,x,y,w,h])=>{
+      const img=new Image(w,h);img.alt='';img.src='data:image/png;base64,'+assets[key];
+      panel.append(img);
+      if(name&&!panel.parts.has(name)){
+        names.add(name);
+        const box=document.createElement('div');box.className='part';box.dataset.name=name;box.title=name;
+        panel.parts.set(name,box);panel.append(box);
+        box.onpointerdown=e=>{
+          if(before.checked||e.button!==0)return;
+          e.preventDefault();document.activeElement?.blur();choose(name);
+          const [x,y]=offset(name);
+          drag={x,y,left:e.clientX,top:e.clientY,first:true};
+          box.setPointerCapture(e.pointerId);
+        };
+        box.onpointermove=e=>{
+          if(!drag||!box.hasPointerCapture(e.pointerId))return;
+          const ratio=compact?32/25:1;
+          const dx=Math.round((e.clientX-drag.left)*ratio),dy=Math.round((e.clientY-drag.top)*ratio);
+          if(drag.first&&!dx&&!dy)return;
+          move(name,drag.x+dx,drag.y+dy,drag.first);drag.first=false;
+        };
+        box.onlostpointercapture=()=>drag=null;
+      }
+      return {img,name,x,y,w,h};
+    });
+    const button=panel.parentElement.querySelector('button');
+    button.onclick=async()=>{
+      await Promise.all(layers.map(l=>l.img.decode()));
+      const c=document.createElement('canvas');c.width=panel.clientWidth;c.height=panel.clientHeight;
+      const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;
+      for(const {img,w,h} of layers)ctx.drawImage(img,parseInt(img.style.left),parseInt(img.style.top),w,h);
+      c.toBlob(blob=>download(blob,state.name+'.png'));
+    };
+    return {panel,layers};
+  });
+  options(item,[...names],selected);
+  selected=item.value;paint();
+}
+function download(blob,name){
+  const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(blob);a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+options(rank,[...new Set(states.map(s=>s.rank))],location.hash==='#merchant'?'Merchant house':'Settler house');
+rank.onchange=()=>{historyStack.length=0;mount()};
+size.onchange=example.onchange=mount;
+before.onchange=paint;item.onchange=()=>choose(item.value);
+$('#dx').onchange=$('#dy').onchange=()=>move(selected,+$('#dx').value,+$('#dy').value);
+$('#reset').onclick=()=>move(selected,0,0);
+$('#undo').onclick=()=>{
+  const [name,x,y]=historyStack.pop();selected=name;move(name,x,y,false);choose(name);
+};
+$('#notes').value=draft.notes;
+$('#notes').oninput=e=>{draft.notes=e.target.value;save()};
+$('#export').onclick=()=>download(new Blob([JSON.stringify({version:1,...draft},null,2)],{type:'application/json'}),'anno-house-draft.json');
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input,textarea,select')||before.checked)return;
+  const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(!delta)return;
+  e.preventDefault();const step=e.shiftKey?5:1,[x,y]=offset(selected);
+  move(selected,x+step*delta[0],y+step*delta[1]);
+});
+mount();
+</script>
+</html>

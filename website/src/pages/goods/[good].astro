@@ -1,0 +1,138 @@
+---
+import { models, icons } from "../../lib/art"
+import Shell from "../../components/Shell.astro"
+import Heading from "../../components/Heading.astro"
+import { ArrowRight } from "lucide-astro"
+import {
+  url,
+  goods,
+  buildingPath,
+  makers,
+  users,
+  slug,
+  ranks,
+  optional,
+  weaponChoice,
+  type Good,
+} from "../../lib/game"
+export function getStaticPaths() {
+  return goods.map((g) => ({ params: { good: slug(g.name) }, props: { g } }))
+}
+interface Props {
+  g: Good
+}
+const { g } = Astro.props
+const summary = g.stand
+  ? `Sold at the ${g.stand} stand for ${g.price} gold per tonne.`
+  : "Production and supply information for " + g.name.toLowerCase() + "."
+const costs = ranks.filter((r) => r.costs.some((c) => c.name === g.name))
+const chains = [
+  { title: "Made by", list: makers(g.id), side: "outputs" as const },
+  { title: "Used by", list: users(g.id), side: "inputs" as const },
+]
+---
+
+<Shell title={g.name} active="goods" description={summary}>
+  <Heading
+    title={g.name}
+    item={icons.get(g.id)}
+    summary={summary}
+    image={g.stand ? 3 : 4}
+    parent="Goods"
+    href={url("goods/")}
+  />
+  <div class="wrap details">
+    <div class="section-title">
+      <h2>Supply chain</h2>
+      <i></i>
+    </div>
+    <div class="chain">
+      {chains.map(({ title, list, side }) => (
+        <section>
+          <h3>{title}</h3>
+          {list.map((b) => (
+            <a href={buildingPath(b)}>
+              {models.has(b.id) && (
+                <img loading="lazy" class="inline-model" src={models.get(b.id)!.frames[0]} alt="" />
+              )}
+              {b.name}
+              <small>
+                {side === "inputs" && optional(b, g.id)
+                  ? "Optional · "
+                  : side === "outputs" && weaponChoice(b.id)
+                    ? "Selected · "
+                    : ""}
+                {b[side].find((t) => t.id === g.id)?.time} / t
+              </small>
+              <ArrowRight size={17} />
+            </a>
+          ))}
+          {!list.length && (
+            <p>
+              {side === "outputs"
+                ? "No producer in the Plus rate table. Check local supply or trade."
+                : "No further processing listed. Check household, construction and trade uses."}
+            </p>
+          )}
+        </section>
+      ))}
+    </div>
+    <p>
+      Times show minutes and seconds per tonne at full productivity. Click a building to plan quantities.
+    </p>
+    <article class="prose">
+      {g.picker && (
+        <section>
+          <h2>Trade quotes</h2>
+          <p>
+            Open <strong>{g.picker}</strong> on the trade picker. Base quotes per tonne are{" "}
+            <strong>{g.buy} gold to buy</strong> and <strong>{g.sell} gold to sell</strong>. Local supply
+            and demand can change your opening price. <a href={url("trade/#prices")}>How prices work</a>
+          </p>
+        </section>
+      )}
+      {g.tier !== undefined && (
+        <section>
+          <h2>Household deliveries</h2>
+          <p>
+            {ranks[g.tier].name} are the first households that can buy this food. It counts toward{" "}
+            {g.groups?.join(" and ").toLowerCase()} for up to {g.cycles} delivery cycles.{" "}
+            <a href={url("food/#fourteen-dishes")}>How meals work</a>
+          </p>
+        </section>
+      )}
+      {g.divisor && (
+        <section>
+          <h2>Storage</h2>
+          <p>
+            Above the protected stock, {g.name.toLowerCase()} uses a spoilage divisor of {g.divisor}. A
+            larger divisor means slower losses.{" "}
+            <a href={url("trade/#storage-and-preservation")}>Check storage rules</a>
+          </p>
+        </section>
+      )}
+      {!!costs.length && (
+        <section>
+          <h2>House upgrades</h2>
+          {costs.map((r) => (
+            <p>
+              Promotion to {r.name} costs{" "}
+              <strong>{r.costs.find((c) => c.name === g.name)?.tons} t</strong> of {g.name.toLowerCase()}{" "}
+              per house, paid once.
+            </p>
+          ))}
+          <p>
+            <a href={url("population/#construction-and-education")}>See the other materials</a> ·{" "}
+            <a href={url("prosperity/#recurring-deliveries")}>Check recurring town supplies</a>
+          </p>
+        </section>
+      )}
+      <div class="page-nav">
+        <a href={url("goods/")}>All goods</a>
+        <a href={url("trade/#automatic-routes-and-foreign-trade")}>
+          Trade routes <ArrowRight size={16} />
+        </a>
+      </div>
+    </article>
+  </div>
+</Shell>

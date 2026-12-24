@@ -1,0 +1,257 @@
+---
+import Viewer from "./Viewer.astro"
+import DiscordIcon from "./DiscordIcon.astro"
+import { Search, ChevronDown, Menu, X, Compass, ArrowRight } from "lucide-astro"
+import { chapters, chapterPath, phase, edition } from "../lib/guide"
+import { url, discord } from "../lib/game"
+import "@fontsource/cinzel/latin-700.css"
+import "@fontsource/alegreya/latin-600.css"
+import "@fontsource/alegreya/latin-700.css"
+import "@fontsource-variable/source-sans-3"
+import "../styles/main.css"
+import "../styles/art.css"
+interface Props {
+  title: string
+  description: string
+  active?: string
+}
+const { title, description, active = "guide" } = Astro.props
+const nav = [
+  ["Goods", "goods"],
+  ["Production", "production"],
+  ["Game art", "artwork"],
+  ["Multiplayer", "multiplayer"],
+]
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#112f36" />
+    <title>{title} · Anno 1503 Plus</title>
+    <link rel="icon" href={url("anno-1503-plus.svg")} />
+  </head>
+  <body style={`--harbour:url(${url("art/harbour.webp")});--plates:url(${url("art/plates.webp")})`}>
+    <a href="#main" class="skip">
+      Skip to content
+    </a>
+    <header class="top">
+      <div class="wrap bar">
+        <a class="brand" href={url()}>
+          <img src={url("anno-1503-plus.svg")} width="46" height="46" alt="" />
+          Anno 1503 <b>Plus</b>
+        </a>
+        <nav aria-label="Main" id="mainnav">
+          <a class:list={{ active: active === "home" }} href={url()}>
+            Home
+          </a>
+          <details id="chapters">
+            <summary class:list={{ active: active === "guide" }}>
+              Game guide <ChevronDown size={15} />
+            </summary>
+            <div class="choices">
+              {chapters.map((c, i) => (
+                <a href={chapterPath(c)}>
+                  <span>{String(i + 1).padStart(2, "0")}</span>
+                  {c.title}
+                </a>
+              ))}
+            </div>
+          </details>
+          {nav.map(([title, path]) => (
+            <a href={url(path + "/")} class:list={{ active: active === path }}>
+              {title}
+            </a>
+          ))}
+          <a href={discord} target="_blank" rel="noopener noreferrer">
+            <DiscordIcon size={17} />
+            Discord
+          </a>
+        </nav>
+        <button id="open" aria-label="Search handbook">
+          <Search size={18} />
+          <span>Search handbook</span>
+          <kbd>/</kbd>
+        </button>
+        <button id="toggle" aria-expanded="false" aria-label="Navigation" aria-controls="mainnav">
+          <Menu />
+        </button>
+      </div>
+    </header>
+    <main id="main">
+      <slot />
+    </main>
+    <Viewer />
+    <footer>
+      <div class="wrap foot">
+        <div>
+          <a href={url()} class="brand">
+            <img src={url("anno-1503-plus.svg")} width="34" height="34" alt="" />
+            Anno 1503 <b>Plus</b>
+          </a>
+          <p>
+            Unofficial player’s handbook · {phase} · Steam build {edition}
+          </p>
+        </div>
+        <div class="footlinks">
+          <a href={url("getting-started/")}>Installation</a>
+          {chapters.some((c) => c.key === "troubleshooting") && (
+            <a href={url("troubleshooting/")}>Troubleshooting</a>
+          )}
+          <a href={url("artwork/")}>Artwork</a>
+          <a class="foot-discord" href={discord} target="_blank" rel="noopener noreferrer">
+            <DiscordIcon size={17} />
+            Discord
+          </a>
+        </div>
+      </div>
+    </footer>
+    <dialog id="search" aria-label="Search handbook" data-source={url("search.json")}>
+      <form method="dialog">
+        <Search size={22} />
+        <input
+          autofocus
+          type="search"
+          aria-label="Search"
+          placeholder="Search chapters, goods or buildings…"
+          autocomplete="off"
+        />
+        <button aria-label="Close search">
+          <X size={21} />
+        </button>
+      </form>
+      <div class="resultlist" aria-live="polite"></div>
+      <div class="tips">
+        <Compass size={18} /> <span>Use ↑ ↓ to navigate and Enter to open</span>
+        <kbd>Esc</kbd>
+      </div>
+      <template>
+        <a>
+          <span></span>
+          <small></small>
+          <ArrowRight size={16} />
+        </a>
+      </template>
+    </dialog>
+    <script>
+      const dialog = document.querySelector<HTMLDialogElement>("#search")!
+      const input = dialog.querySelector("input")!
+      const results = dialog.querySelector<HTMLElement>(".resultlist")!
+      const template = dialog.querySelector("template")!
+      const nav = document.querySelector("nav")!
+      const toggle = document.querySelector("#toggle")!
+      const chapters = document.querySelector<HTMLDetailsElement>("#chapters")!
+      function closeNav() {
+        toggle.setAttribute("aria-expanded", "false")
+        nav.classList.remove("show")
+        chapters.open = false
+      }
+      toggle.addEventListener("click", () => {
+        if (nav.classList.contains("show")) closeNav()
+        else {
+          nav.classList.add("show")
+          toggle.setAttribute("aria-expanded", "true")
+        }
+      })
+      document.addEventListener("click", (e) => {
+        if (!chapters.contains(e.target as Node)) chapters.open = false
+        if (!(e.target as HTMLElement).closest(".bar")) closeNav()
+      })
+      let data: string[][] = [],
+        selected = 0
+      function select(n: number) {
+        const links = results.querySelectorAll("a")
+        if (!links.length) return
+        selected = (n + links.length) % links.length
+        links.forEach((a, i) => a.classList.toggle("chosen", i === selected))
+        links[selected].scrollIntoView({ block: "nearest" })
+      }
+      function find() {
+        const q = input.value.toLowerCase().trim()
+        results.replaceChildren()
+        const ranked = data
+          .map(([title, kind, href, body]) => {
+            const name = title.toLowerCase()
+            const all = (title + " " + kind + " " + body).toLowerCase()
+            return {
+              title,
+              kind,
+              href,
+              score:
+                name === q
+                  ? 4
+                  : name.startsWith(q)
+                    ? 3
+                    : name.includes(q)
+                      ? 2
+                      : q.split(/\s+/).every((t) => all.includes(t))
+                        ? 1
+                        : 0,
+            }
+          })
+          .filter((x) => x.score)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, q ? 24 : 10)
+        for (const hit of ranked) {
+          const a = template.content.firstElementChild!.cloneNode(true) as HTMLAnchorElement
+          a.href = hit.href
+          if (hit.href.startsWith("https://")) {
+            a.target = "_blank"
+            a.rel = "noopener noreferrer"
+          }
+          a.querySelector("span")!.textContent = hit.title
+          a.querySelector("small")!.textContent = hit.kind
+          a.onclick = () => dialog.close()
+          results.append(a)
+        }
+        if (!ranked.length) results.textContent = "No matches. Try a good, building or topic."
+        select(0)
+      }
+      async function open() {
+        closeNav()
+        dialog.showModal()
+        input.value = ""
+        input.focus()
+        if (!data.length) {
+          results.textContent = "Loading…"
+          try {
+            data = await (await fetch(dialog.dataset.source!)).json()
+          } catch {
+            results.textContent = "Search unavailable. Try reloading this page."
+            return
+          }
+        }
+        find()
+      }
+      input.addEventListener("input", find)
+      document.querySelector("#open")!.addEventListener("click", open)
+      dialog.addEventListener("click", (e) => {
+        if (e.target === dialog) dialog.close()
+      })
+      document.addEventListener("keydown", (e) => {
+        if (document.querySelector("#viewer[open]")) return
+        if (e.key === "Escape") closeNav()
+        if (dialog.open && document.activeElement === input) {
+          if (e.key === "Enter") {
+            e.preventDefault()
+            results.querySelector<HTMLAnchorElement>(".chosen")?.click()
+          }
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault()
+            select(selected + (e.key === "ArrowDown" ? 1 : -1))
+          }
+        } else if (
+          !dialog.open &&
+          ((e.key === "/" && !(e.target as HTMLElement).closest("input,textarea,select")) ||
+            ((e.metaKey || e.ctrlKey) && e.key === "k"))
+        ) {
+          e.preventDefault()
+          open()
+        }
+      })
+    </script>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Anno 1503 Plus">
+ <defs>
+  <radialGradient id="o"><stop stop-color="#21535a"/><stop offset="1" stop-color="#08232e"/></radialGradient>
+  <linearGradient id="g" x2="0" y2="1"><stop stop-color="#fff3ba"/><stop offset=".55" stop-color="#edbc68"/><stop offset="1" stop-color="#bb7436"/></linearGradient>
+ </defs>
+ <rect width="512" height="512" fill="url(#o)"/>
+ <circle cx="256" cy="256" r="215" fill="none" stroke="url(#g)" stroke-width="7"/>
+ <path stroke="#eec679" stroke-width="9" d="M240 75V333M142 163V318"/>
+ <path fill="#d56840" d="M244 77c-34-18-51 8-80 8l17 19-16 21c30 0 47-23 79-7Z"/>
+ <path fill="url(#g)" d="M140 183q-55 44-62 111 59-24 100-4-24-65-38-107ZM324 160q67 57 112 115-41-6-88 15 11-68-24-130Z"/>
+ <path fill="url(#g)" stroke="#0a2b35" stroke-width="9" d="M145 140q81-16 161-3 46 65 19 161-89-27-177-2 42-78-3-156Z"/>
+ <path fill="#104350" d="M224 166h32v31h31v32h-31v31h-32v-31h-31v-32h31Z"/>
+ <path fill="url(#g)" d="M75 310q181 33 358-20l-56 77q-44 20-84-1-43-18-85 0-48 18-88 0Z"/>
+ <path fill="none" stroke="#69bdb1" stroke-width="15" stroke-linecap="round" d="M112 384q46 23 95 3t96 0 91 0M181 428q67-32 145 0"/>
+</svg>

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+if [[ $# -eq 0 ]]; then set -- play; fi
+if [[ -x dist/anno-1503-plus ]]; then
+  exec ./dist/anno-1503-plus "$@"
+fi
+export PATH="$HOME/.cargo/bin:$PATH"
+exec cargo run --quiet --locked --release -- "$@"

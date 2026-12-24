@@ -1,0 +1,187 @@
+---
+import { models, icons, fields, panels, nativeURL } from "../../lib/art"
+import Sprite from "../../components/Sprite.astro"
+import Shell from "../../components/Shell.astro"
+import Heading from "../../components/Heading.astro"
+import { ArrowRight } from "lucide-astro"
+import { url, buildings, goodPath, optional, weaponChoice, slug, type Building } from "../../lib/game"
+export function getStaticPaths() {
+  return buildings.map((b) => ({ params: { building: slug(b.name) }, props: { b } }))
+}
+interface Props {
+  b: Building
+}
+const { b } = Astro.props
+const examples = panels
+  .filter((p) => p.title.startsWith("Production ·"))
+  .flatMap((p) => p.states.filter((s) => s.name.split(" · ")[1] === String(b.id)))
+const choice = weaponChoice(b.id)
+const summary =
+  "Produces " +
+  new Intl.ListFormat("en", { type: choice ? "disjunction" : "conjunction" }).format(
+    b.outputs.map((t) => t.name.toLowerCase()),
+  ) +
+  "." +
+  (b.unlock ? " Unlocks at " + b.unlock + "." : "")
+const farm = b.id < 1000 || b.id === 1043
+const rows = [
+  { name: "Inputs", items: b.inputs },
+  { name: "Outputs", items: b.outputs },
+]
+---
+
+<Shell title={b.name} active="production" description={summary}>
+  <Heading
+    title={b.name}
+    item={models.get(b.id)}
+    summary={summary + " Requires " + b.lot.join(" × ") + " tiles."}
+    image={farm ? 4 : 8}
+    parent="Production"
+    href={url("production/")}
+  />
+  <div class="wrap details">
+    {examples.length > 0 && (
+      <details class="building-panel">
+        <summary>In-game panel</summary>
+        <div class="examples">
+          {examples.map((example) => (
+            <figure>
+              <figcaption>{example.name}</figcaption>
+              <img loading="lazy" src={nativeURL(example.views[0].file)} alt={example.name} />
+              <a download href={nativeURL(example.views[0].file)}>
+                Download PNG
+              </a>
+            </figure>
+          ))}
+        </div>
+      </details>
+    )}
+    <div class="section-title">
+      <h2>Production planner</h2>
+      <i></i>
+    </div>
+    <div class="controls">
+      <label>
+        Buildings
+        <input id="count" type="number" value="1" min="1" max="999" step="1" />
+      </label>
+      <label>
+        Game minutes
+        <input id="duration" type="number" value="8" min="1" max="240" step="1" />
+      </label>
+      <label>
+        Efficiency <output id="pct">100%</output>
+        <input id="eff" type="range" min="0" max="100" step="1" value="100" />
+      </label>
+      <button id="reset" class="button secondary">
+        Reset
+      </button>
+    </div>
+    <div class="chain planner" aria-live="polite">
+      {rows.map(({ name, items }, i) => (
+        <section>
+          <h3>
+            {name}
+            {choice && i === 1 ? " · choose one" : ""}
+          </h3>
+          {items.map((t) => (
+            <a href={goodPath(t)}>
+              {icons.has(t.id) && <img class="inline-icon" src={icons.get(t.id)!.frames[0]} alt="" />}
+              <div>
+                {t.name}
+                {optional(b, t.id) && <small> · optional</small>}
+                <small class="timing">
+                  <img width="14" height="16" alt="" src={url("sprites/hourglass.png")} />
+                  {t.time} / t
+                </small>
+              </div>
+              <output data-rate={t.rate} data-side={name}>
+                {(i === 0 ? Math.ceil : Math.floor)((t.rate * 8) / 1000)} t
+              </output>
+              <ArrowRight size={17} />
+            </a>
+          ))}
+          {!items.length && (
+            <p>No stored goods required. Check the site for land, resources or fields.</p>
+          )}
+        </section>
+      ))}
+      <span class="flow-arrow">
+        <ArrowRight />
+      </span>
+    </div>
+    {(b.id === 825 || b.id === 826) && (
+      <div class="farm-stages">
+        <h2>{b.id === 825 ? "Vegetable beds" : "Fruit trees"}</h2>
+        <div class="collection">
+          {fields.slice(b.id === 825 ? 0 : 4, b.id === 825 ? 4 : 8).map((item) => (
+            <Sprite item={item} caption />
+          ))}
+        </div>
+      </div>
+    )}
+    <div class="prose">
+      {b.upkeep && (
+        <div class="notice">
+          Running cost <strong>{b.upkeep[1]} gold/min</strong> per building · Paused {b.upkeep[0]}{" "}
+          gold/min
+          <br />
+          Total running cost{" "}
+          <strong id="cost" data-upkeep={b.upkeep[1]}>
+            {b.upkeep[1] * 8} gold
+          </strong>
+        </div>
+      )}
+      <p>
+        Hourglasses show minutes and seconds per tonne at full efficiency. For the selected period,
+        inputs round up to whole tonnes to set aside. Outputs show complete tonnes. Walking time, storage
+        and deliveries affect actual production.
+      </p>
+      {choice && (
+        <p>
+          Each output assumes this workshop spends the whole period on that weapon. The workshop shares
+          its capacity between the two.
+        </p>
+      )}
+      {[820, 827, 1043].includes(b.id) && (
+        <p>
+          These are the base yields without supplements. Read about{" "}
+          <a href={url("food/#planning-a-chain")}>grain, straw and livestock bonuses</a>.
+        </p>
+      )}
+      <div class="page-nav">
+        <a href={url("production/")}>All buildings</a>
+        <a href={url(farm ? "food/" : "industry/")}>
+          {farm ? "Food & farming" : "Industry & building"}
+          <ArrowRight size={16} />
+        </a>
+      </div>
+    </div>
+  </div>
+</Shell>
+<script>
+  const count = document.querySelector<HTMLInputElement>("#count")!
+  const duration = document.querySelector<HTMLInputElement>("#duration")!
+  const eff = document.querySelector<HTMLInputElement>("#eff")!
+  function refresh() {
+    const valid = [count, duration].every((el) => el.value && el.validity.valid)
+    const n = Number(count.value) * Number(duration.value)
+    document.querySelector("#pct")!.textContent = eff.value + "%"
+    const cost = document.querySelector<HTMLElement>("#cost")
+    if (cost) cost.textContent = valid ? n * Number(cost.dataset.upkeep) + " gold" : "—"
+    document.querySelectorAll<HTMLElement>("[data-rate]").forEach((node) => {
+      const round = node.dataset.side === "Inputs" ? Math.ceil : Math.floor
+      node.textContent = valid
+        ? round((n * Number(eff.value) * Number(node.dataset.rate)) / 100000) + " t"
+        : "—"
+    })
+  }
+  document.querySelector("#reset")!.addEventListener("click", () => {
+    count.value = "1"
+    duration.value = "8"
+    eff.value = "100"
+    refresh()
+  })
+  for (const el of [count, duration, eff]) el.addEventListener("input", refresh)
+  window.addEventListener("pageshow", refresh)
+</script>

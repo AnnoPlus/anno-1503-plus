@@ -1,0 +1,26 @@
+name: Economy and balance feedback
+description: Share a measured example of progression, supply or profit
+body:
+  - type: input
+    attributes:
+      label: Plus version, game mode and world settings
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Population rank, size and time observed
+      placeholder: 120 settlers over 20 game minutes
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What changed in your town?
+      description: Give starting and ending cash, income, upkeep, stock, delivery times and trade where relevant.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Which decision felt too easy or too hard?
+      description: Explain what you tried and the result you expected.
+    validations:
+      required: true

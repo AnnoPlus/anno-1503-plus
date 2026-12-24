@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="plus" content="@TOKEN@" />
+    <title>Anno 1503 Plus</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 64 58" width="49" height="46" aria-hidden="true" fill="currentColor">
+          <path
+            d="M5 42Q28 47 60 39L52 49H16Z M29 10V42H10Q26 26 29 10M33 8Q53 19 53 37L33 41Q40 25 33 8M32 2V9L48 6Z"
+          />
+          <path
+            d="M31 2V44M4 53Q12 50 20 53T36 53T52 53L59 52"
+            stroke="currentColor"
+            fill="none"
+            stroke-width="2"
+          />
+        </svg>
+        <span>Anno 1503 <i>Plus</i></span>
+      </div>
+      <div class="status" id="status">Reading Steam files…</div>
+      <button id="guide">How to play</button>
+    </header>
+    <main>
+      <section class="chart">
+        <div class="intro">
+          <div>
+            <div class="eyebrow">Multiplayer &nbsp;/&nbsp; Endless</div>
+            <h1>New expedition</h1>
+          </div>
+          <button id="join">Import code</button>
+        </div>
+        <div class="sea">
+          <canvas
+            width="1200"
+            height="1200"
+            id="map"
+            aria-label="World preview showing coastlines and starting fleets"
+          ></canvas>
+          <div id="tip" hidden></div>
+        </div>
+        <div class="legend">
+          <span><b class="circle"></b>Human start</span><span><b class="diamond"></b>AI rival</span
+          ><button id="survey" type="button" aria-pressed="false">Show resources</button><span id="size">1024 × 1024</span>
+        </div>
+      </section>
+      <section class="panel" aria-label="World settings">
+        <div class="tabs">
+          <button class="active" data-tab="setup">World settings</button
+          ><button data-tab="saved">My worlds</button>
+        </div>
+        <div id="setup">
+          <form autocomplete="off">
+            <div class="row">
+              <label for="seed">World seed</label>
+              <div class="seed">
+                <input
+                  id="seed"
+                  inputmode="numeric"
+                  type="number"
+                  min="0"
+                  max="4294967295"
+                  required
+                  value="1503"
+                /><button id="roll" type="button" aria-label="Random seed" title="Random seed">
+                  ⤨
+                </button>
+              </div>
+            </div>
+            <div class="row">
+              <label>Islands</label>
+              <div id="count" class="options" aria-label="Number of islands"></div>
+            </div>
+            <div class="row">
+              <label for="layout">Layout</label>
+              <select id="layout">
+                <option value="0">Classic Plus</option>
+                <option value="1">Even spread</option>
+                <option value="2">Archipelago</option>
+                <option value="3">Open sea</option>
+              </select>
+            </div>
+            <div class="row">
+              <label for="climate">Climates</label>
+              <select id="climate">
+                <option value="0">Mixed</option>
+                <option value="1">Cool</option>
+                <option value="2">Warm</option>
+              </select>
+            </div>
+            <div class="row">
+              <label for="disasters">Disasters</label
+              ><select id="disasters">
+                <option value="0">All events</option>
+                <option value="1">Fire &amp; plague only</option>
+                <option value="2">Off</option>
+              </select>
+            </div>
+            <div class="row">
+              <label for="sea">Shipping</label>
+              <select id="sea">
+                <option value="0">Free trader</option>
+                <option value="1">Free trader, pirates</option>
+                <option value="2">No trader or pirates</option>
+                <option value="3">Pirates only</option>
+                <option value="4">Free trader, escort</option>
+                <option value="5">Free trader, pirates, escort</option>
+                <option value="6">Escort only</option>
+                <option value="7">Pirates and escort</option>
+              </select>
+            </div>
+            <div class="divider">Opponents</div>
+            <div class="row">
+              <label>AI rivals</label>
+              <div id="ai" class="options" aria-label="AI rivals"></div>
+            </div>
+            <div class="row">
+              <label for="strength">Difficulty</label
+              ><select id="strength">
+                <option value="0">Standard</option>
+                <option value="1">Hard</option>
+                <option value="2">Admiral</option>
+              </select>
+            </div>
+            <p class="hint" id="aiHint"></p>
+            <div class="divider">Economy</div>
+            <div class="row">
+              <label for="gold">Starting gold</label
+              ><select id="gold">
+                <option value="15000">15,000</option>
+                <option value="30000">30,000</option>
+                <option value="50000">50,000</option>
+              </select>
+            </div>
+            <div class="row">
+              <label for="food">Food supply</label
+              ><select id="food">
+                <option value="0">Abundant</option>
+                <option value="1">Regional</option>
+                <option value="2">Scarce</option>
+              </select>
+            </div>
+            <p class="hint" id="foodHint"></p>
+          </form>
+          <div class="actions">
+            <div class="codeRow">
+              <div>
+                <div class="eyebrow" id="state">World code</div>
+                <strong id="short">Preparing…</strong>
+              </div>
+              <button id="copy" disabled>Copy code</button>
+            </div>
+            <button class="primary" id="apply" disabled>Install world</button>
+            <div class="under" id="under">Adds a separate scenario. Close Anno first.</div>
+          </div>
+        </div>
+        <div id="saved" hidden>
+          <h2>Custom charts</h2>
+          <div class="tabs">
+            <button type="button" id="soloChart">Solo</button>
+            <button type="button" id="lanChart">LAN</button>
+          </div>
+          <p id="chartStatus">Inspect a custom slot without changing its settings.</p>
+          <h2>My worlds</h2>
+          <p>
+            Open a world to check its files, copy its code or launch Anno. Keep each world installed
+            for its saves.
+          </p>
+          <div id="list"></div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <span>Anno 1503 Plus &nbsp;·&nbsp; v0.1.0</span
+      ><span>Experimental multiplayer &nbsp;·&nbsp; 2–4 human players</span>
+    </footer>
+    <div id="toast" role="status" hidden></div>
+    <dialog id="dialog">
+      <button class="close" aria-label="Close">×</button>
+      <div id="modal"></div>
+    </dialog>
+  </body>
+</html>

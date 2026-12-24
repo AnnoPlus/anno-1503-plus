@@ -1,0 +1,102 @@
+---
+import { ChevronLeft, ChevronRight, Download, X } from "lucide-astro"
+---
+
+<dialog id="viewer" aria-labelledby="picture-name">
+  <button class="dismiss" aria-label="Close artwork">
+    <X />
+  </button>
+  <div class="overline" id="picture-type"></div>
+  <h2 id="picture-name"></h2>
+  <div class="stage">
+    <button aria-label="Previous view">
+      <ChevronLeft />
+    </button>
+    <img id="enlarged" alt="" />
+    <button aria-label="Next view">
+      <ChevronRight />
+    </button>
+  </div>
+  <div class="turns"></div>
+  <div class="view-actions">
+    <a class="button" id="art-guide">
+      Open guide
+    </a>
+    <button class="button secondary" id="motion"></button>
+    <a class="button secondary" id="save-art" download>
+      <Download size={17} /> Download PNG
+    </a>
+  </div>
+</dialog>
+<script>
+  import type { Drawing } from "../lib/art"
+  const viewer = document.querySelector<HTMLDialogElement>("#viewer")!
+  const stage = viewer.querySelector<HTMLImageElement>("#enlarged")!
+  const arrows = viewer.querySelectorAll<HTMLButtonElement>(".stage button")
+  const choices = viewer.querySelector<HTMLElement>(".turns")!
+  const motion = viewer.querySelector<HTMLButtonElement>("#motion")!
+  let item: Drawing,
+    index = 0,
+    playing = false
+  function select(n: number) {
+    index = (n + item.frames.length) % item.frames.length
+    const src = playing && item.motion ? item.motion[index] : item.frames[index]
+    stage.src = src
+    stage.alt = item.name + (item.frames.length > 1 ? " · View " + (index + 1) : "")
+    viewer.querySelector<HTMLAnchorElement>("#save-art")!.href = src
+    choices
+      .querySelectorAll("button")
+      .forEach((b, i) => b.setAttribute("aria-pressed", String(index === i)))
+    motion.textContent =
+      (playing ? "Pause " : "Play ") + (item.name === "Smokehouse" ? "smoke" : "chickens")
+  }
+  viewer.querySelector<HTMLButtonElement>(".dismiss")!.onclick = () => viewer.close()
+  viewer.onclick = (e) => {
+    if (
+      e.target === viewer &&
+      (e.clientX < viewer.getBoundingClientRect().left ||
+        e.clientX > viewer.getBoundingClientRect().right ||
+        e.clientY < viewer.getBoundingClientRect().top ||
+        e.clientY > viewer.getBoundingClientRect().bottom)
+    )
+      viewer.close()
+  }
+  arrows[0].onclick = () => select(index - 1)
+  arrows[1].onclick = () => select(index + 1)
+  motion.onclick = () => {
+    playing = !playing
+    select(index)
+  }
+  viewer.onkeydown = (e) => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault()
+      select(index + (e.key === "ArrowRight" ? 1 : -1))
+    }
+  }
+  document.querySelectorAll<HTMLButtonElement>("[data-drawing]").forEach((b) => {
+    b.onclick = () => {
+      item = JSON.parse(b.dataset.drawing!)
+      viewer.querySelector("#picture-name")!.textContent = item.name
+      viewer.querySelector("#picture-type")!.textContent = item.type
+      const guide = viewer.querySelector<HTMLAnchorElement>("#art-guide")!
+      guide.href = item.href
+      guide.hidden = guide.pathname === location.pathname
+      motion.hidden = !item.motion
+      playing = !!item.motion && !matchMedia("(prefers-reduced-motion: reduce)").matches
+      arrows.forEach((a) => (a.hidden = item.frames.length === 1))
+      choices.replaceChildren()
+      if (item.frames.length > 1)
+        item.frames.forEach((src, i) => {
+          const thumb = document.createElement("button")
+          const img = new Image()
+          img.src = src
+          img.alt = "View " + (i + 1)
+          thumb.append(img)
+          thumb.onclick = () => select(i)
+          choices.append(thumb)
+        })
+      select(0)
+      viewer.showModal()
+    }
+  })
+</script>

@@ -1,0 +1,23 @@
+---
+import type { Drawing } from "../lib/art"
+import { Maximize2 } from "lucide-astro"
+interface Props {
+  item: Drawing
+  caption?: boolean
+  large?: boolean
+}
+const { item, caption = false, large = false } = Astro.props
+---
+
+<button
+  class:list={["sprite", { caption, large, product: item.type === "Goods" }]}
+  data-drawing={JSON.stringify(item)}
+  aria-label={"View " + item.name}
+  aria-haspopup="dialog"
+>
+  <span class="picture">
+    <img src={item.frames[0]} alt="" loading={large ? "eager" : "lazy"} />
+    <Maximize2 size={15} />
+  </span>
+  {caption && <strong>{item.name}</strong>}
+</button>

@@ -1,0 +1,43 @@
+name: Bug report
+description: Help us reproduce a crash, incorrect behavior or visual problem
+body:
+  - type: markdown
+    attributes:
+      value: Report security issues privately using SECURITY.md. Remove personal data before attaching files.
+  - type: input
+    id: steam
+    attributes:
+      label: Steam build and language
+      placeholder: 13895867, English
+    validations:
+      required: true
+  - type: input
+    id: plus
+    attributes:
+      label: Plus release or commit
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and Proton version if applicable
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include game mode, map settings, population rank and whether this was a new or loaded game.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Optional evidence
+      description: Attach a redacted PlusLAN.log, screenshot or shareable test save. Never upload game binaries.

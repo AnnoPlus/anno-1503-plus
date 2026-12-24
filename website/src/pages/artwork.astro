@@ -1,0 +1,94 @@
+---
+import Shell from "../components/Shell.astro"
+import Sprite from "../components/Sprite.astro"
+import Panels from "../components/Panels.astro"
+import { url } from "../lib/game"
+import { art, local, gallery, sheetURL } from "../lib/art"
+import { Download, ArrowRight } from "lucide-astro"
+---
+
+<Shell
+  title="Game artwork"
+  active="artwork"
+  description="Explore every new Plus building, farm, field and product. Turn the buildings and see the chickens move."
+>
+  <article class="wrap exhibit">
+    <div class="overline">Anno 1503 Plus</div>
+    <h1>Game artwork</h1>
+    <p>Choose a building to turn it, inspect the artwork or follow its production chain.</p>
+    <div class="jump">
+      <a href={url("footprints/")}>
+        Compare footprints <ArrowRight size={16} />
+      </a>
+      {gallery.map((g) => (
+        <a href={"#" + g.key}>
+          {g.title} <small>{g.items.length}</small>
+        </a>
+      ))}
+      {local && <a href="#interface">Interface</a>}
+      <a href="#originals">Originals</a>
+    </div>
+    {gallery.map((g) => (
+      <section id={g.key}>
+        <div class="section-title">
+          <h2>{g.title}</h2>
+          <i></i>
+        </div>
+        <div class="collection">
+          {g.items.map((item) => (
+            <div>
+              <Sprite item={item} caption />
+              <a href={item.href} aria-label={"Guide to " + item.name}>
+                {g.key === "markets"
+                  ? "Prices"
+                  : g.key === "products"
+                    ? "Uses"
+                    : g.key === "fields"
+                      ? "Farm"
+                      : "Production"}{" "}
+                <ArrowRight size={14} />
+              </a>
+            </div>
+          ))}
+        </div>
+      </section>
+    ))}
+    {local && <Panels />}
+    <section id="originals">
+      <div class="section-title">
+        <h2>Original artwork</h2>
+        <i></i>
+      </div>
+      <p>
+        Download the full-resolution sheets used to build the Plus sprites. The game applies its own
+        colour palettes to these drawings.
+      </p>
+      <div class="sources">
+        <a href={url("sprites/hourglass.png")} download>
+          <img width="14" height="16" alt="" src={url("sprites/hourglass.png")} /> hourglass.png
+        </a>
+        {art.sheets.map((name) => (
+          <a href={sheetURL(name)} download>
+            <Download size={16} /> {name}.png
+          </a>
+        ))}
+      </div>
+      <h3>Handbook illustrations</h3>
+      <div class="illustrations">
+        {["harbour", "plates"].map((name, i) => (
+          <figure>
+            <img
+              loading="lazy"
+              src={url("art/" + name + ".webp")}
+              alt={i ? "Chapter illustrations" : "A carrack entering a trading harbour"}
+            />
+            <a href={url("original/" + name + ".png")} download>
+              <Download size={17} /> Download {i ? "chapter illustrations" : "harbour"}
+            </a>
+          </figure>
+        ))}
+      </div>
+      <p>The original sheets and handbook illustrations were created with OpenAI image generation.</p>
+    </section>
+  </article>
+</Shell>

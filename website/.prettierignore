@@ -1,0 +1,7 @@
+node_modules
+.astro
+.generated
+test-results
+dist
+package-lock.json
+.venv
