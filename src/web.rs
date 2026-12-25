@@ -1,7 +1,7 @@
 use crate::{Expedition, Settings, from_code, install};
 use anyhow::{Result, bail, ensure};
 use serde_json::{Value, json};
-use std::{path::Path, process::Command, time::Duration};
+use std::{io::Read, path::Path, process::Command, time::Duration};
 use tiny_http::{Header, Method, Request, Response, Server};
 
 pub fn open(url: &str) -> Result<()> {
@@ -123,17 +123,33 @@ fn handle(
             && header("Origin") == Some(format!("http://{host}").as_str()),
         "Reopen Anno 1503 Plus"
     );
-    ensure!(
-        req.body_length().is_some_and(|n| n <= 1024),
-        "Invalid request length"
-    );
-    let mut body = String::new();
-    req.as_reader().read_to_string(&mut body)?;
+    let body = request_body(req.body_length(), req.as_reader())?;
     Ok((
         "application/json",
         serde_json::to_string(&api(root, req.url(), &body)?)?,
     ))
 }
+// Browsers can send a chunked POST without Content-Length. Limit the
+// decoded body as well as checking any declared length before reading.
+fn request_body(length: Option<usize>, input: impl Read) -> Result<String> {
+    const LIMIT: usize = 1024;
+    ensure!(length.is_none_or(|n| n <= LIMIT), "Invalid request length");
+    let mut body = String::new();
+    input.take((LIMIT + 1) as u64).read_to_string(&mut body)?;
+    ensure!(body.len() <= LIMIT, "Invalid request length");
+    Ok(body)
+}
+
+#[test]
+fn editor_accepts_bounded_streams() {
+    for length in [None, Some(1024)] {
+        assert_eq!(request_body(length, &[b'a'; 1024][..]).unwrap().len(), 1024);
+        assert!(request_body(length, &[b'a'; 1025][..]).is_err());
+    }
+    assert!(request_body(Some(1025), std::io::empty()).is_err());
+    assert_eq!(request_body(None, std::io::empty()).unwrap(), "");
+}
+
 pub fn run(root: &Path, browser: bool) -> Result<()> {
     let server = Server::http("127.0.0.1:0").map_err(|e| anyhow::anyhow!("{e}"))?;
     let host = server.server_addr().to_string();
