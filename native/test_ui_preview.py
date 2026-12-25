@@ -1,5 +1,7 @@
 """Offline regression checks. Run with the environment in docs/ui-preview.md."""
 
+import base64
+import io
 import os
 import tempfile
 import unittest
@@ -20,6 +22,31 @@ GAME = Path(
 
 
 class LayoutTests(unittest.TestCase):
+    def test_status_bar(self):
+        bar = ui_preview.status_preview
+        layout = bar.layout()
+        self.assertEqual(layout["goods"], [41, 42, 43, 44, 70, 73, 92, 94, 75, 95])
+        digits = bar.glyphs(GAME, "HelpNormal")
+        widest = max(digits[n][1] for n in "0123456789")
+        self.assertGreaterEqual(layout["step"] - layout["label"] - 3*widest, 6)
+        population = layout["first"] + 10*layout["step"] + layout["gap"]
+        self.assertGreaterEqual(layout["island"] - population - layout["population"] - 5*widest, 40)
+        self.assertGreaterEqual(layout["stride"] - 30, 8)
+        self.assertEqual(layout["centre"], 8)
+        regions = bar.regions()
+        self.assertEqual(regions["Northern"], [47, 49, 52, 61, 62])
+        self.assertEqual(regions["Jungle"], [45, 46, 50, 51, 61, 62, 69])
+        self.assertEqual(regions["Steppe"][-1], 70)
+        self.assertEqual(regions["Open water"], [])
+        icons = ui_preview.status_icons(GAME, "", installed=True)
+        self.assertEqual(icons[layout["plate"]].width, layout["limit"] + 2)
+        for row in regions.values():
+            for i, frame in enumerate(row):
+                self.assertLessEqual(layout["island"] + layout["stride"] * i + icons[frame].width, layout["limit"])
+        page = bar.editor(GAME, icons, {n: str(n) for n in layout["goods"]})
+        self.assertNotIn("{{data}}", page)
+        self.assertIn('id="download"', page)
+
     def test_bounds_and_seams(self):
         left = ["tool", 28, 55, 50, 50]
         self.assertFalse(
@@ -39,6 +66,24 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(ui.icon(69), ("WARENICONS_BEDARF", 30))
         self.assertEqual(ui.icon(70), ("WARENICONS_BEDARF", 31))
         self.assertEqual(ui.icon(71), ("WARENICONS_BEDARF", 32))
+
+    def assert_input_connections(self, view, assets):
+        # Sprite bounds alone can hide a transparent gap above the shaft.
+        layers = view["layers"]
+        split = 200 if view["w"] == 245 else 156
+        stems = [(key, x, y, w) for key, x, y, w, _ in layers
+                 if y < split and any(t in key for t in ("/PROD_INLEFT/", "/PLUS_FEED/", "/PLUS_JOIN/"))]
+        for key, x, y, w, h in layers:
+            if "/WARENICONS_" not in key or y >= split:
+                continue
+            centre = x + w // 2
+            matches = [(k, centre - left) for k, left, top, width in stems
+                       if left <= centre < left + width and top == y + h]
+            self.assertEqual(len(matches), 1, (key, centre, y + h, stems))
+            stem, offset = matches[0]
+            with Image.open(io.BytesIO(base64.b64decode(assets[stem]))) as arrow:
+                alpha = arrow.convert("RGBA").getchannel("A")
+                self.assertIsNotNone(alpha.crop((offset - 2, 0, offset + 3, 1)).getbbox(), stem)
 
     def test_host_and_catalog(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -112,6 +157,16 @@ class LayoutTests(unittest.TestCase):
                         self.assertLessEqual(y + h, plate[2] + plate[4])
             expected = {f"{k}/{n}" for k, n in map(ui.icon, ui.cargo.PRICES)}
             self.assertEqual(directions, {0: expected, 1: expected})
+            # Every panel has a gold clock. Only the six institutions get material clocks.
+            upkeep = {1321: 1, 1325: 1, 1330: 1, 1346: 1, 1347: 2, 1379: 2}
+            seen = set()
+            for state in pages["Building costs"]["states"]:
+                building = int(state["name"].rsplit(" · ", 1)[1])
+                seen.add(building)
+                for view in state["views"]:
+                    clocks = sum("/PLUS_HOURGLASS/" in key for key, *_ in view["layers"])
+                    self.assertEqual(clocks, 1 + upkeep.get(building, 0), state["name"])
+            self.assertTrue(seen.issuperset(upkeep))
             for state in pages["House food"]["states"]:
                 overview, missing, ready = state["views"]
                 for panel, count, marks in ((overview, 11, 0), (missing, 11, 3), (ready, 12, 0)):
@@ -122,10 +177,12 @@ class LayoutTests(unittest.TestCase):
                     self.assertTrue(any(k.endswith("/PLUS_HUNGER/48") for k in keys))
                     self.assertEqual(sum("/PLUS_MASONRY/" in k for k in keys), 9)
             stands = pages["Food stands"]["states"]
-            self.assertEqual(len(stands), 4)
+            self.assertEqual(len(stands), 6)
             expected = [
-                {26, 24, 45, 63, 62, 65, 59, 60, 54, 55},
-                {40, 25, 28, 7, 56, 57, 8, 58, 64, 66},
+                {26, 24, 45, 63, 62, 65, 60},
+                {40, 28, 7, 56, 57, 8, 58, 64},
+                {59, 54, 55},
+                {25, 66},
             ]
             for scale, pair in enumerate(stands[:2]):
                 prices = set()
@@ -134,7 +191,7 @@ class LayoutTests(unittest.TestCase):
                         view["offers"], stands[2 + kind]["views"][scale]["offers"]
                     )
                     self.assertEqual({g for g, _ in view["offers"]}, expected[kind])
-                    self.assertEqual(len(view["offers"]), 10)
+                    self.assertEqual(len(view["offers"]), len(expected[kind]))
                     icon_size = (50, 39)[scale]
                     icons = [
                         item for item in view["layers"] if "/WARENICONS_" in item[0]
@@ -187,7 +244,17 @@ class LayoutTests(unittest.TestCase):
                         self.assertTrue(any("/WARENICONS_BAUMATERIAL/" in k for k in keys))
                     elif state["name"].endswith("Fleet"):
                         self.assertTrue(any("/WARENICONS_WAFFEN/" in k for k in keys))
+                    elif state["name"].endswith("District"):
+                        values = {k.split("/", 4)[-1] for k in keys if k.startswith("text/")}
+                        self.assertTrue({"Homes", "People", "Fed %", "21", "308", "93",
+                                         "Local shopping"} <= values, values)
+                    elif state["name"].endswith("Shopping"):
+                        values = {k.split("/", 4)[-1] for k in keys if k.startswith("text/")}
+                        self.assertTrue({"Filled", "Short", "Home", "34", "2", "31",
+                                         "Market sales"} <= values, values)
+                        self.assertFalse(any("/PLUS_SURVEY/" in k for k in keys))
                     elif state["name"].endswith("Minerals"):
+                        self.assertTrue(any(k.endswith("/District census") for k in keys))
                         self.assertTrue(any("/PLUS_SURVEY/" in k for k in keys))
                     elif state["name"].endswith(" · Supplies"):
                         self.assertEqual(sum("/PLUS_CIVIC/" in k for k in keys),6)
@@ -198,9 +265,8 @@ class LayoutTests(unittest.TestCase):
             for kind in (820, 827):
                 states = [s for s in production if f" · {kind} · " in s["name"]]
                 self.assertEqual(len(states), 2)
-                self.assertIn(
-                    "0:24", {b[0] for s in states for b in s["views"][0]["boxes"]}
-                )
+                clocks = {b[0] for s in states for b in s["views"][0]["boxes"] if ":" in b[0]}
+                self.assertEqual(clocks, {"2:00", "8:00"} if kind == 820 else {"2:00"})
             homes = pages["Residences"]["states"]
             self.assertEqual(len(homes), 18)
             for summary, detail, count in zip(
@@ -243,7 +309,7 @@ class LayoutTests(unittest.TestCase):
                         {(r[3], r[4]) for r in food},
                         {(50, 50)} if b["w"] == 245 else {(39, 39)},
                     )
-            self.assertEqual(len(pages["Market halls"]["states"]), 14)
+            self.assertEqual(len(pages["Market halls"]["states"]), 16)
             self.assertEqual(
                 len(pages["Buildings"]["states"]),
                 (len(ui.plus_art.BUILDINGS) + len(ui.plus_art.STANDS)) * 4,
@@ -258,7 +324,7 @@ class LayoutTests(unittest.TestCase):
             self.assertTrue(
                 any(
                     "Straw supplied" in s["name"]
-                    and {"3:12", "6:24"} <= {b[0] for b in s["views"][0]["boxes"]}
+                    and {"32:00", "16 t", "4 t", "10 t", "5 t"} <= {b[0] for b in s["views"][0]["boxes"]}
                     for s in production
                 )
             )
@@ -267,31 +333,47 @@ class LayoutTests(unittest.TestCase):
                     continue
                 for view in state["views"]:
                     layers = view["layers"]
-                    arrows = [
-                        (x + w / 2, h)
-                        for key, x, _, w, h in layers
-                        if "/PROD_INLEFT/" in key
-                    ]
-                    products = [
-                        x + w / 2 for key, x, _, w, h in layers if "/WARENICONS_" in key
-                    ]
-                    clocks = [
-                        (x, w)
-                        for key, x, _, w, _ in layers
-                        if "/PLUS_HOURGLASS/" in key
-                    ]
-                    self.assertEqual(len({h for _, h in arrows}), 1)
-                    self.assertEqual(len(products), len(clocks))
-                    for center, (arrow, _), (left, width) in zip(
-                        sorted(products), sorted(arrows), sorted(clocks), strict=True
-                    ):
-                        self.assertLessEqual(abs(center - arrow), 1)
-                        self.assertLessEqual(abs(center - left - 26 * width / 14), 2)
+                    self.assert_input_connections(view, catalog.assets)
+                    self.assertEqual(sum("/PLUS_HOURGLASS/" in k for k, *_ in layers), 1)
+                    self.assertEqual(sum("/PLUS_CYCLE/" in k for k, *_ in layers), 1)
+                    scale = 1 if view["w"] == 245 else 25 / 32
+                    for below in (False, True):
+                        products = sorted(x + w/2 for k, x, y, w, h in layers
+                                          if "/WARENICONS_" in k and (y > 200*scale) == below)
+                        connectors = [(k, x, w) for k, x, y, w, h in layers
+                                      if ("/PROD_INLEFT/" in k or "/PLUS_JOIN/" in k)
+                                      and (y > 200*scale) == below]
+                        if not below:
+                            feeds = [(x, w) for k, x, y, w, h in layers if "/PLUS_FEED/" in k]
+                            optional = next((count for i, count in ((820, 2), (827, 1), (1043, 1), (1040, 1))
+                                             if f" · {i} · " in state["name"]), 0)
+                            self.assertEqual(len(feeds), optional)
+                            if optional:
+                                self.assertTrue(all("/PROD_INLEFT/" in key for key, *_ in connectors))
+                                centres = [x + w - 10*scale for x, w in feeds]
+                                centres.extend(x + w/2 for _, x, w in connectors)
+                                for actual, expected in zip(sorted(centres), products, strict=True):
+                                    self.assertLessEqual(abs(actual - expected), 1.5)
+                                continue
+                        self.assertEqual(len(connectors), int(bool(products)))
+                        if not products:
+                            continue
+                        k, x, width = connectors[0]
+                        self.assertLessEqual(abs(x + width/2 - 124*scale), 1)
+                        if len(products) == 1:
+                            self.assertIn("/PROD_INLEFT/", k)
+                        else:
+                            self.assertIn("/PLUS_JOIN/", k)
+                            self.assertLessEqual(abs(x + 4*scale - products[0]), 1.5)
+                            self.assertLessEqual(abs(x + width - 4*scale - products[-1]), 1.5)
+                        labels = [box for box in view["boxes"] if box[0].endswith(" t")
+                                  and (box[2] > 200*scale) == below]
+                        self.assertEqual(len(labels), len(products))
                     self.assertFalse(
                         any("THUMBNAILLANDWIRTSCHAFT" in k for k, *_ in layers)
                     )
             # Mutate temporary source copies only. The game and worktree are read-only.
-            for f in ui.HERE.glob("*.h"):
+            for f in (*ui.HERE.glob("*.h"), *ui.HERE.glob("*.def")):
                 (directory / f.name).write_bytes(f.read_bytes())
             (directory / "ui_host.c").write_bytes((ui.HERE / "ui_host.c").read_bytes())
             (directory / "economy.c").write_bytes((ui.HERE / "economy.c").read_bytes())
@@ -302,7 +384,7 @@ class LayoutTests(unittest.TestCase):
             production = directory / "production.h"
             production.write_text(
                 production.read_text().replace(
-                    "output ? OUTPUT_TOP + 81 : 112", "output ? 350 : 112"
+                    "seconds, output_top + 81", "seconds, output_top + 25"
                 )
             )
             Image.new("RGB", (245, 750)).save(directory / "inventory.png")

@@ -34,6 +34,7 @@ static u32 rival_floor(void *city, u32 good) {
     switch (good) {
     case WOOD: case TOOLS: return 16 * 256;
     case BRICKS: return 24 * 256;
+    case PLANKS: return 12 * 256;
     case CUT_STONE: case NAILS: case GRAIN: case SALT: case IRON: return 4 * 256;
     case GLASS: case BARRELS: case BOOKS: case SPIRITS: return 2 * 256;
     default: return 0;

@@ -37,7 +37,7 @@ def sample(seat, step):
             {"sale": False, "good": 28, "price": 43, "slot": 2, "target": 1024},
             {"sale": True, "good": 7, "price": 31, "slot": 0, "target": 128},
         ] if seat == 1 and step >= 4 else [],
-        "buildings": {"1311": 1, **({"825": 1} if step == 1 else {})},
+        "buildings": {"1311": 1, "1322": 2, "1347": 1, **({"825": 1} if step == 1 else {})},
         "capacity": 12800,
         "upkeep": 60,
         "sales_rate": 40,
@@ -92,6 +92,10 @@ def check(page, url):
     assert page.input_value("#position") == "0"
     assert not page.locator("#port").is_visible()
     page.set_viewport_size({"width": 375, "height": 800})
+    page.select_option("#metric", label="Food stands")
+    legend = page.locator("#legend").inner_text()
+    assert "Greengrocer 1" in legend and "Town market 2" in legend
+    assert "Upgraded school" in page.locator("#buildings").text_content()
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
     assert not errors, errors
 

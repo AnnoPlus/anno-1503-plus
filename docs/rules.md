@@ -6,10 +6,10 @@ The central question for a player is how to keep a wealthy capital supplied when
 
 ## Rules worth keeping
 
-- One economy across solo and LAN. Use the original build menu, building panels, ship orders and statistics. Show stocks in whole tonnes and production as time per tonne.
+- One economy across solo and LAN. Use the original build menu, building panels, ship orders and statistics. Show stocks and recipe quantities in whole tonnes. Use one interval per building, join required ingredients and mark optional inputs with a gold +.
 - Workers collect materials, ships carry cargo, merchants pay, and shoppers bring food home. Inventory in a warehouse cannot feed a house by itself. A bid is never proof of delivery.
 - A single staple can prevent starvation. Promotion depends on food actually delivered, required groups, occupancy, services, other goods and building materials. Human players promote each home manually.
-- Keep the [food targets](phase-3.md#shopping-and-advancement) of 1, 3, 5, 8 and 12 varieties from Pioneers to Aristocrats. Keep the two food stands, three tavern drinks, separate wine stand and preserved foods.
+- Keep the [food targets](phase-3.md#shopping-and-advancement) of 1, 3, 5, 8 and 12 varieties from Pioneers to Aristocrats. Keep the four specialist counters and three larger markets, three tavern drinks, separate wine stand and preserved foods.
 - Keep competition between industries for grain, timber, charcoal, iron, salt and barrels. Keep [construction and education costs](phase-5.md#construction-and-education). Keep [storage protection and voyage losses](phase-6.md#keep-food-longer).
 
 ## Campaign rules and playtests

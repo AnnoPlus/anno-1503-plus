@@ -1,6 +1,7 @@
 """Original, deterministic isometric pixel art for the Plus production chains."""
 
 import math
+import market_ground
 import random
 import struct
 from functools import lru_cache
@@ -49,8 +50,11 @@ COLORS = dict(
 )
 
 
-STANDS = (1310, 1311)
-BUILDINGS = (825, 826, 827, 1040, 1041, 1042, 1044, 1045, 1046, 1047, 1048, 1049, 1050, 1051, 1052, 1053, *range(1054, 1060))
+COUNTERS = (1310, 1311, 1312, 1319)
+MARKETS = (1322, 1323, 1324)
+SCHOOLS = (1346, 1347, 1379)
+STANDS = COUNTERS + MARKETS + SCHOOLS
+BUILDINGS = (825, 826, 827, 1040, 1041, 1042, 1044, 1045, 1046, 1047, 1048, 1049, 1050, 1051, 1052, 1053, *range(1054, 1061))
 PLOTS = range(760, 768)
 DARK = "#382519"
 CREAM = "#ead7a6"
@@ -67,6 +71,10 @@ YARDS = {
 assert set(YARDS) == {1040 if i == 1043 else i for i in REBUILT}
 SHEETS = {
     **{name: (0, 444, 887) for name, _, _ in YARDS.values()},
+    "academy": (0, 414, 887),
+    "squares": (0, 320, 669, 1086),
+    "spirits": (0, 1157),
+    "village": (0, 362, 724, 1086),
     "farmsteads": (0, 362, 724, 1086),
     "kitchens": (0, 296, 607, 920, 1247),
     "workyards": (0, 300, 669, 1086),
@@ -74,6 +82,7 @@ SHEETS = {
     "drinks": (0, 887),
     "construction": (0, 240, 500, 752, 1018, 1280, 1536),
     "materials": (0, 500, 1024),
+    "staples": (0, 512, 1024),
     "trades": (0, 276, 562, 839, 1135, 1402),
     "industry": (0, 350, 702, 1086),
     "markets": (0, 444, 887),
@@ -94,7 +103,7 @@ def sheet(name):
 def cell(name, row, column):
     atlas = sheet(name)
     bounds = SHEETS[name]
-    columns = {"drinks": 2, "materials": 3}.get(name, 4)
+    columns = {"spirits": 1, "drinks": 2, "materials": 3, "staples": 3}.get(name, 4)
     image = atlas.crop(
         (
             (0, 309, 619, 929)[column]
@@ -118,34 +127,17 @@ def cell(name, row, column):
     return image.crop(image.getbbox())
 
 
-def straw_icon():
-    """Opaque forms on the native plate, lit from the upper left."""
-    icon = Image.new("RGBA", (48, 48))
-    d = ImageDraw.Draw(icon)
-    d.ellipse((4, 33, 45, 43), "#4b3729")
-    # A tied bundle. Stagger the stalks to leave broken ends after indexing.
-    rng = random.Random(811)
-    for i in range(90):
-        y = rng.randrange(19)
-        x = rng.randrange(7)
-        color = rng.choice(("#855020", "#b27628", "#db9e3f", "#ffdb80"))
-        if i < 32:
-            color = "#603814"
-        d.line([(2 + x, 22 + y), (22, 18 + y // 2), (36 + x, 5 + y)], color, 2)
-    for x in (14, 26):
-        y = 31 - x // 2
-        d.line([(x, y - 7), (x + 5, y + 5), (x + 5, y + 8)], "#492914", 4)
-        d.line([(x, y - 7), (x + 5, y + 5)], "#ae784a", 2)
-    return icon
+STAPLES = (24, 25, 26, 40, 45, 67)
 
 
 @lru_cache(None)
 def provision(good, size=32):
-    if good in (24,25,26,40,45):
-        return staple_icon(good,size)
-    if good == 67:
-        return straw_icon().resize((size, size), Image.Resampling.LANCZOS)
-    if 90 <= good <= 95:
+    if good == 29:
+        image = cell("spirits", 0, 0).copy()
+    elif good in STAPLES:
+        slot = STAPLES.index(good)
+        image = cell("staples", slot // 3, slot % 3).copy()
+    elif 90 <= good <= 95:
         image = cell("materials", (good - 90) // 3, (good - 90) % 3).copy()
     elif 72 <= good <= 75:
         image = cell("trades", 4, good - 72).copy()
@@ -162,6 +154,10 @@ def provision(good, size=32):
     return icon
 
 
+def counter_image(kind, frame):
+    return cell("markets", kind, frame) if kind < 2 else cell("village", kind - 1, frame)
+
+
 @lru_cache(None)
 def scene(ident, frame):
     """Anchor a building at the centre of its projected ground rectangle."""
@@ -176,8 +172,18 @@ def scene(ident, frame):
         front = {1040: 35, 1042: 50, 1048: 47, 1052: 42, 1054: 63,
                  1056: 59, 1055: 65, 1058: 57}[ident]
         return model.resize(size, Image.Resampling.LANCZOS), height - front
-    if ident in STANDS:
-        image = cell("markets", ident - 1310, frame % 4)
+    if ident in SCHOOLS:
+        university = ident == 1379
+        model = cell("academy", int(university), frame % 4)
+        width, height, bottom = (416, 348, 98) if university else (344, 244, 78)
+        return model.resize((width, height), Image.Resampling.LANCZOS), height - bottom
+    if ident in MARKETS:
+        return market_ground.project(MARKETS.index(ident), frame % 4, dimensions(ident)[0])[:2]
+    if ident == 1060:
+        model = cell("village", 0, frame % 4)
+        return model.resize((216, 196), Image.Resampling.LANCZOS), 144
+    if ident in COUNTERS:
+        image = counter_image(COUNTERS.index(ident), frame % 4)
         return image.resize((76, 84), Image.Resampling.LANCZOS), 66
     if ident in BUILDINGS:
         if 1054 <= ident <= 1059:
@@ -441,7 +447,7 @@ def layers(ident, turn, step, zoom=0):
 def sprite(ident, frame, zoom, palette):
     turn, step = divmod(frame, CYCLES.get(ident, 1))
     img, ay = model_frame(ident, turn)
-    width, length = dimensions(ident, turn) if ident in BUILDINGS else (1, 1)
+    width, length = dimensions(ident, turn) if ident in BUILDINGS + STANDS else (1, 1)
     radius = 20 * (width + length)
     center = img.width / 2
     scale = 1 << zoom
@@ -460,6 +466,8 @@ def sprite(ident, frame, zoom, palette):
         dx = (x + .5) * scale - center
         edge = max(0, min(20 * width - dx / 2, 20 * length + dx / 2))
         front.append(min(edge, (bottom + 1) * scale - ay))
+    ground = (market_ground.depths(MARKETS.index(ident), turn, width, zoom)
+              if ident in MARKETS else None)
     overlay = {}
     for layer, depth in layers(ident, turn, step, zoom):
         for k, c in enumerate(indexed(layer, palette)):
@@ -480,10 +488,19 @@ def sprite(ident, frame, zoom, palette):
             first = x
             while x < w and x - first < 63 and pixels[y * w + x] >= 0:
                 x += 1
+            # Skip bytes 254 and 255 are reserved for line and sprite ends.
+            # Cross a wide transparent margin with a zero-alpha pixel.
+            while first - start > 253:
+                buf.extend((253, 1, 0, 0))
+                start += 254
             buf.extend((first - start, 192 + x - first))
             for column in range(first, x):
                 dy = (y + 0.5) * scale - ay
-                if ident in BUILDINGS:
+                if ground is not None:
+                    k = y * w + column
+                    buf.extend((ground[k] & 255, pixels[k]))
+                    continue
+                if ident in BUILDINGS + SCHOOLS:
                     # Inset the facade from the dirt apron and recede at the ridge.
                     foot = front[column]
                     base = max(0, foot * 0.68)
@@ -527,7 +544,7 @@ def illustrate(path, catalogue):
             fields = entry_fields(entry)
             models = fields[b"HAEUSER"]
             origin = a + entry.index(models)
-            ((_, start, stop),) = _chunks(models, 0, len(models))
+            [(_, start, stop)] = _chunks(models, 0, len(models))
             for tag, c, d in _chunks(models, start + 32, stop):
                 if tag != b"TEXTURES":
                     continue
@@ -567,57 +584,3 @@ def illustrate(path, catalogue):
             )
             bands.append((size, header, extra[z]))
         return bytes(data), bands
-
-
-def staple_icon(good, size):
-    """Small inventory illustrations. Draw in logical pixels for both GUI scales."""
-    icon=Image.new("RGBA",(48,48))
-    d=ImageDraw.Draw(icon)
-    edge="#402715"
-    d.ellipse((4,31,43,41),(46,27,19,130))
-    if good==26:
-        for x,y in ((1,7),(4,18)):
-            d.polygon([(x+27,y+9),(x+40,y+1),(x+39,y+10),(x+42,y+19)],"#8a5539",edge)
-            d.polygon([(x+11,y+7),(x+17,y),(x+24,y+6)],"#65787e",edge)
-            d.ellipse((x,y+3,x+33,y+18),"#527681","#1c3440")
-            d.ellipse((x+1,y+9,x+30,y+17),"#b7bcaa")
-            d.arc((x+1,y+4,x+28,y+15),185,325,"#e3f7fc",2)
-            d.arc((x,y+4,x+13,y+16),300,70,"#644531",2)
-            d.ellipse((x+4,y+7,x+7,y+10),"#20190e","#fff1cd")
-            for j in range(12,28,4):
-                d.line((x+j,y+9,x+j+1,y+11),"#e0e5d7")
-    elif good==25:
-        for x,y in ((0,6),(6,19)):
-            d.ellipse((x+1,y,x+40,y+21),"#8f4323",edge)
-            d.ellipse((x+3,y+1,x+38,y+16),"#dd8633")
-            d.arc((x+5,y+2,x+35,y+16),180,316,"#ffdd8f",3)
-            for i in (12,20,28):
-                d.line((x+i,y+4,x+i-4,y+12),"#833915",3)
-                d.line((x+i+1,y+4,x+i-3,y+12),"#ffe191",2)
-    elif good==40:
-        for x,y in ((13,5),(2,15),(24,13),(9,25),(23,26)):
-            d.ellipse((x,y,x+19,y+14),"#8c5729",edge)
-            d.ellipse((x+1,y+1,x+16,y+11),"#d8a34f")
-            d.arc((x+2,y+2,x+15,y+10),185,310,"#ffe5a7",2)
-            for a,b in ((5,8),(10,4),(14,9)):
-                d.point((x+a,y+b),"#644124")
-    elif good==24:
-        d.line((22,26,38,10),"#6c361c",10)
-        d.line((30,18,40,8),"#fff0c1",5)
-        for x,y in ((34,3),(39,7)):
-            d.ellipse((x,y,x+6,y+6),"#f6deb3",edge)
-        d.ellipse((3,12,34,41),"#742e1f",edge)
-        d.ellipse((6,13,31,36),"#b85c2c")
-        d.ellipse((3,20,26,41),"#f2c289",edge)
-        d.ellipse((5,22,23,39),"#92372b")
-        d.ellipse((12,28,17,34),"#f5e3b2")
-        d.arc((7,14,30,30),200,303,"#fbac50",2)
-    else:
-        for y in (16,6):
-            d.ellipse((2,y,44,y+25),"#802618",edge)
-            d.ellipse((2,y,43,y+20),"#ffd5ac")
-            d.ellipse((4,y+1,41,y+18),"#b44129")
-            d.arc((8,y+1,38,y+15),185,311,"#eb7751",3)
-            d.line([(23,y+2),(21,y+9),(28,y+16)],"#f8c393",2)
-            d.ellipse((11,y+6,17,y+11),"#fce5b5")
-    return icon.resize((size,size),Image.Resampling.LANCZOS)

@@ -8,6 +8,10 @@ These transparent PNG sheets were made with the built-in image generation tool. 
 
 Each sheet contains two rows with four views per row. The first and second rows of `poultry.png` supply the chicken farm and smokehouse. The same layout pairs the sawmill with the paper mill in `mills.png`, the clay pit with the stone quarry in `pits.png`, and the brickworks with the glassworks in `kilns.png`. The renderer adds the moving hens and smoke. [footprints.h](../footprints.h) defines the occupied tiles independently of sprite height.
 
+## Markets, schools and spirits
+
+The same image generation tool supplied these original Plus sheets. Each row of village.png shows four views of a potato distillery, dairy stall or baker’s stall. The rows of squares.png cover the town, grand and aristocratic markets. The town layout uses the central well from the first row and renders all four individual counters at their standalone size. The renderer lays the paving at terrain depth. The Town market uses a 4×4 lot. The first row of academy.png supplies both 5×4 school stages. Its second row supplies the separate 6×5 university. The bottle in spirits.png replaces the beer image for potato spirits. The build scales these sources to the game palettes and the handbook uses the same drawings.
+
 ## Prompts
 
 ### farmsteads.png
@@ -47,3 +51,7 @@ Original transparent sheet generated for Plus. Rows one through four each show f
 ### construction.png and materials.png
 
 Two original transparent sheets generated for Plus. The construction sheet has four orientations each for the clay pit, brickworks, stone quarry, masonry yard, glassworks and furniture workshop. The materials sheet contains clay, quarried stone and cut stone in row one, then sand, glass and furniture in row two. The brickworks uses the existing brick icon. The local build scales and encodes the sheets for the three zoom levels and native interface.
+
+### staples.png
+
+Original transparent 3×2 goods icon sheet matching `produce.png` for the five staple foods and straw. Row one contains game (roasted venison haunch on the bone), bread (rustic scored sourdough loaves), and fish (fresh whole sea fish). Row two contains potatoes, raw marbled beef, and a twine-bound golden straw sheaf. The local build stamps these icons onto the native inventory plates and exports them to the handbook.

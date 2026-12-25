@@ -1,3 +1,4 @@
+#include "cart_paths.h"
 #include "rates.h"
 
 static void place(void *v, u32 i, int x, int y) {
@@ -16,15 +17,18 @@ enum {
     FIELD,
     ARROW,
     ARROW2,
-    HERD_ARROW,
+    SUPPLEMENT,
     FEED,
     BEDDING,
+    CLOCK_FRAME,
     CLOCK,
-    PROGRESS = CLOCK + 5,
+    PROGRESS,
     INPUT_RATE = PROGRESS + 3,
-    OUTPUT_RATE = INPUT_RATE + 2,
-    LOCAL = OUTPUT_RATE + 3,
-    PARTS = LOCAL + 4
+    OUTPUT_RATE = INPUT_RATE + 3,
+    INTERVAL = OUTPUT_RATE + 3,
+    LOCAL,
+    ROAD_ALERT = LOCAL + 4,
+    PARTS
 };
 static void add_children(void *v, u32 start, u32 count) {
     if (widget(v, start) || (start && !widget(v, start - 1)))
@@ -58,7 +62,11 @@ static void add_children(void *v, u32 start, u32 count) {
                 name = "PLUS_HOURGLASS";
                 width = 14;
                 height = 16;
-            } else if (j >= ARROW && j <= HERD_ARROW) {
+            } else if (j == CLOCK_FRAME) {
+                name = "PLUS_CYCLE";
+                width = 74;
+                height = 23;
+            } else if (j == ARROW || j == ARROW2 || j == SUPPLEMENT) {
                 name = "PROD_INLEFT";
                 width = 20;
                 height = 47;
@@ -93,33 +101,65 @@ typedef struct {
     u32 in[3], out[3], efficiency;
 } Slots;
 
-/* Keep the stock arrows and quantity buttons. Each additional output has
-   its own copy of the native arrow and a read-only quantity label. */
 static int center(u32 n, u32 i) { return n == 1 ? 124 : n == 2 ? 69 + 110 * i : 44 + 80 * i; }
-/* Allow the whole arrow to show between the portrait and the stock
-   button. Stock controls paint over any shared edge in the engine. */
-enum { INPUT_TOP = 52, OUTPUT_TOP = 334, WORKSHOP_DROP = 15 };
-static void flow(void *v, u32 start, const Item *items, const u32 *icons, u32 arrow, u32 arrows,
-                 int output, int workshop, u32 boosted) {
-    u32 count = items[2].good ? 3 : items[1].good ? 2 : !!items[0].good;
+static u32 branches(const Item *items) { return items[2].good ? 3 : items[1].good ? 2 : !!items[0].good; }
+enum {
+    ICON_SIZE = 50, INPUT_END = 153, INPUT_JOIN = 51, INPUT_ARROW = 32,
+    OUTPUT_TOP = 334, WORKSHOP_DROP = 15
+};
+
+/* Only mandatory goods share an input rail. Feed and bedding are
+   independent supplements. Keep the plus visible even with an empty bin. */
+static void flow(void *v, u32 start, const Item *items, const u32 *icons, int output,
+                 int workshop, int top, u32 optional) {
+    u32 count = branches(items);
+    if (!count)
+        return;
+    int joined = count > 1 && !optional;
+    u32 index = start + (output ? ARROW2 : ARROW);
+    if (joined) {
+        int width = count == 2 ? 118 : 168;
+        int height = output ? (workshop ? 25 : 40) : INPUT_JOIN;
+        u32 frame = count - 2 + (output ? (workshop ? 2 : 4) : 0);
+        void *w = widget(v, index);
+        number(w, 0x198, resource(v, "PLUS_JOIN") + frame);
+        call(w, 0xa8, width, height, 0);
+        place(v, index, 124 - width / 2, output ? (workshop ? 302 : 287) : top + ICON_SIZE);
+    }
     for (u32 j = 0; j < count; j++) {
         int x = center(count, j);
-        /* The coop needs one extra arrow above AND below the portrait. */
-        u32 a = j < arrows ? arrow + j : start + (output ? ARROW : ARROW2) + j - arrows;
-        void *w = widget(v, a);
-        number(w, 0x190, !workshop);
-        number(w, 0x198, resource(v, "PROD_INLEFT") + !workshop);
-        int height = workshop ? 32 : 47;
-        call(w, 0xa8, 20, height, 0);
-        place(v, a, x - 10, output ? OUTPUT_TOP - height : 121);
-        place(v, icons[j], x - 25, output ? OUTPUT_TOP : INPUT_TOP);
+        if (!joined) {
+            u32 slot = j ? start + SUPPLEMENT : index;
+            void *w = widget(v, slot);
+            int bonus = (optional & BIT(j)) != 0;
+            number(w, 0x198, bonus ? resource(v, "PLUS_FEED")
+                                   : resource(v, "PROD_INLEFT") + !workshop);
+            int height = workshop ? INPUT_ARROW : 47;
+            call(w, 0xa8, bonus ? 36 : 20, height, 0);
+            place(v, slot, x - (bonus ? 26 : 10), output ? top - height : top + ICON_SIZE);
+        }
+        place(v, icons[j], x - 25, top);
         char buf[16];
-        format_rate(buf, items[j].rate, output && (boosted & BIT(j)));
-        u32 slot = !output && j == 2 ? 4 : (output ? 2 : 0) + j;
-        int y = output ? OUTPUT_TOP + 81 : 112;
-        place(v, start + CLOCK + slot, x - 26, y - 8);
-        label(v, start + INPUT_RATE + slot, x - 12, y - 10, 40, buf);
+        append(decimal(buf, items[j].rate), " t");
+        /* Input quantities sit alongside each stem, leaving a continuous
+           line from the icon to the rail or the portrait. */
+        if (!output) {
+            label(v, start + INPUT_RATE + j, x + (joined ? 5 : 10),
+                  top + ICON_SIZE + (joined ? 2 : 6), joined ? 32 : 34, buf);
+        } else {
+            int y = joined ? top - 10 : (workshop ? 318 : 310);
+            label(v, start + OUTPUT_RATE + j, joined ? x - 25 : x + 10,
+                  y - 10, joined ? 50 : 34, buf);
+        }
     }
+}
+
+static void cycle_clock(void *v, u32 start, u32 seconds, int y) {
+    char buf[16];
+    format_interval(buf, seconds);
+    place(v, start + CLOCK_FRAME, 87, y - 11);
+    place(v, start + CLOCK, 95, y - 8);
+    label(v, start + INTERVAL, 110, y - 10, 46, buf);
 }
 
 /* Native production backgrounds are painted before any child widgets.
@@ -206,6 +246,13 @@ static void show_rates(void *v, u32 start) {
         append(decimal(buf, smaller(word(job, 0x30), 100)), "%");
         text(widget(v, slots.efficiency), 0x1c4, buf);
     }
+    /* The original controls are separate arrows even on multi-good
+       recipes. Hide all of them before painting the two flow sprites. */
+    for (u32 j = 0; j < inputs + outputs; ++j)
+        hide_part(v, arrow + j);
+    u32 optional = is_coop(id) ? BIT(1) : id == 820 ? BIT(0) | BIT(1) : id == 827 ? BIT(0) : 0;
+    int input_top = INPUT_END - ICON_SIZE - (r.in[1].good && !optional ? INPUT_JOIN : INPUT_ARROW);
+    int output_top = r.out[1].good ? OUTPUT_TOP + 13 : OUTPUT_TOP;
     int custom = is_coop(id) || prepared_good(id);
     u32 boosted = is_coop(id) && straw_bin(job) >= 32 ? 3 : 0;
     if (herd) {
@@ -228,7 +275,7 @@ static void show_rates(void *v, u32 start) {
         hide_part(v, slots.out[0]);
     for (u32 j = 0; j < 3; j++) {
         u32 g = r.in[j].good;
-        if (g < PLANKS && g != TALLOW && !(id == 1059 && j == 2))
+        if (g < PLANKS && g != TALLOW && !(j == 2 && g && g == third_input(id)))
             continue;
         if (slots.in[j])
             hide_part(v, slots.in[j]);
@@ -238,7 +285,7 @@ static void show_rates(void *v, u32 start) {
                resource(v, n ? "WARENICONS_BEDARF" : "WARENICONS_BEDARF_GREY") +
                (g == 33 ? 7 : 15 + material_index(g) - FRESH_MILK));
         text(widget(v, slots.in[j]), 0x1c9, good_names[g]);
-        local_stock(v, start + LOCAL + (j == 1 ? 1 : j == 2 ? 3 : 2), center(r.in[2].good ? 3 : inputs, j) - 25, INPUT_TOP, n);
+        local_stock(v, start + LOCAL + (j == 1 ? 1 : j == 2 ? 3 : 2), center(branches(r.in), j) - 25, input_top, n);
     }
     for (u32 j = 0; j < 3 && r.out[j].good; j++) {
         u32 good = r.out[j].good;
@@ -253,11 +300,11 @@ static void show_rates(void *v, u32 start) {
             extra_image(v, icon, good);
             text(widget(v, icon), 0x1c9, good_names[good]);
             stock = custom ? word(job, j ? 0x2e : 0x28) : local_yield(job, id, good);
-            local_stock(v, start + LOCAL + j, x, OUTPUT_TOP, stock);
+            local_stock(v, start + LOCAL + j, x, output_top, stock);
         }
         u32 bar = start + PROGRESS + j;
         number(widget(v, bar), 0x198, resource(v, "PLUS_PROGRESS") + progress_frame(stock));
-        place(v, bar, x + 45, OUTPUT_TOP + 3);
+        place(v, bar, x + 45, output_top + 3);
     }
     if (is_coop(id)) {
         slots.in[1] = start + FIELD;
@@ -265,16 +312,20 @@ static void show_rates(void *v, u32 start) {
         number(widget(v, slots.in[1]), 0x198,
                resource(v, n ? "WARENICONS_BEDARF" : "WARENICONS_BEDARF_GREY") + 15 + STRAW - FRESH_MILK);
         text(widget(v, slots.in[1]), 0x1c9, "Straw");
-        local_stock(v, start + LOCAL + 2, center(2, 1) - 25, INPUT_TOP, n);
+        local_stock(v, start + LOCAL + 2, center(2, 1) - 25, input_top, n);
         r.in[1] = (Item){STRAW, 125};
         char buf[16];
         append(decimal(buf, coop_efficiency(job)), "%");
         text(widget(v, slots.efficiency), 0x1c4, buf);
     }
-    flow(v, start, r.in, slots.in, arrow, inputs, 0, inputs || herd, 0);
-    flow(v, start, r.out, slots.out, arrow + inputs, outputs, 1, inputs || herd, boosted);
+    u32 seconds = recipe_cycle(&r, boosted);
+    flow(v, start, r.in, slots.in, 0, inputs || herd, input_top, optional);
+    flow(v, start, r.out, slots.out, 1, inputs || herd, output_top, 0);
     for (u32 j = 0; j < outputs; ++j)
-        place(v, slots.efficiency + j, center(outputs, j) - 25, OUTPUT_TOP + 50);
+        place(v, slots.efficiency + j, center(outputs, j) - 25, output_top + 50);
+    cycle_clock(v, start, seconds, output_top + 81);
+    if (missing_road(job, id))
+        label(v, start + ROAD_ALERT, 1, 180 + shift, 56, "Road?");
     /* Keep Anno's Build fields button and callback. No crop is stock. */
 }
 
@@ -332,6 +383,7 @@ static iptr stand_dispatch(void *v, u32 method, uptr a, uptr b, uptr c) {
     return ((Method)((uptr)ptr(v, 0) - 0xa6b20 + method))(v, a, b, c);
 }
 EXPORT iptr stand_create(void *v, uptr a, uptr b, uptr c) {
+    *market_page(v) = 0;
     iptr result = stand_dispatch(v, 0x4aa20, a, b, c);
     if ((int)result >= 0)
         append_readings(v, COUNTER_ICONS, 2 * COUNTER_SIZE, 4 * COUNTER_SIZE);
@@ -340,6 +392,8 @@ EXPORT iptr stand_create(void *v, uptr a, uptr b, uptr c) {
 EXPORT iptr stand_select(void *v, uptr a, uptr b, uptr c) {
     if (!select_building(v, (void *)a))
         return stand_dispatch(v, 0x1efc0, a, b, c);
+    if (ptr(v, 0x7f8) != (void *)a)
+        *market_page(v) = 0;
     iptr result = stand_dispatch(v, 0x54300, a, b, c);
     if ((int)result >= 0)
         stand_food(v, (void *)a);

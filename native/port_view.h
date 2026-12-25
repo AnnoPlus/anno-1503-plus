@@ -57,8 +57,11 @@ static void port_accounts(void *v, void *city) {
     reading(v, GOODS_TAB, 15, 620, 21, resource(v, "PLUS_MOVEMENT"), "Fleet in harbour");
     u32 income = *(u32 *)((u8 *)city + 0x750) / 7;
     u32 cost = *(u32 *)((u8 *)city + 0x748) + *(u32 *)((u8 *)city + 0x74c);
+    cost += *last_avenue_cost(city);
     port_amount(v, 0, "Sales", income, "Retail per minute");
-    port_amount(v, 1, "Cost", cost, "Upkeep per minute");
+    char tip[56];
+    append(decimal(append(tip, "Upkeep incl. "), *last_avenue_cost(city)), " for avenues/min");
+    port_amount(v, 1, "Cost", cost, *last_avenue_cost(city) ? tip : "Upkeep per minute");
     port_amount(v, 2, income >= cost ? "Profit" : "Loss",
                 income >= cost ? income - cost : cost - income, "Retail less upkeep");
     label(v, LIMIT_FIRST + 2, 60, 658, 180, "Trade and building");
@@ -163,8 +166,8 @@ static int edit_port(void *v, void *hub, int x, int y) {
         *cursor = 255;
     } else if (*cursor == 128) {
         *cursor = 254;
-    } else if (*cursor >= 250 && *cursor <= 254) {
-        *cursor = *cursor == 250 ? 0 : *cursor - 1;
+    } else if (*cursor >= 248 && *cursor <= 254) {
+        *cursor = *cursor == 248 ? 0 : *cursor - 1;
     } else if (*cursor == 255) {
         *cursor = 0;
     } else if (!selectable_good(g)) {

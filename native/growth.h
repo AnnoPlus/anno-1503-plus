@@ -50,5 +50,5 @@ static int assess_home(void *house, u32 mask, int promotion) {
         return flags & 0x20 ? -2 : -1;
     return (food + supply + civic + 1) / 3;
 }
-EXPORT int plus_growth(void *h, u32 mask) { return assess_home(h, mask, 0); }
-EXPORT int plus_permit(void *h, u32 mask) { return assess_home(h, mask, 1); }
+EXPORT int plus_growth(void *h) { return assess_home(h, unlock_mask(h), 0); }
+EXPORT int plus_permit(void *h) { return assess_home(h, unlock_mask(h), 1); }

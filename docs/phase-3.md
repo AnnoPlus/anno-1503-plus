@@ -4,7 +4,7 @@ Start a **new game**. Plus uses one economy throughout the installation. Keep ol
 
 ## Try it on Spice Coast
 
-Choose **Singleplayer → New game → Plus - Spice Coast** near the bottom of Continuous games/Add-on. Select a flag, sail to a coast, found a warehouse and unload all four holds. Build a pioneer house and a **Produce & bakery** stand nearby. You have 25 tonnes of potatoes and no fish. First Harvest and North Wind start with fish, so build **Meat, fish & dairy** there first.
+Choose **Singleplayer → New game → Plus - Spice Coast** near the bottom of Continuous games/Add-on. Select a flag, sail to a coast, found a warehouse and unload all four holds. Build a pioneer house and a **Greengrocer** stand nearby. You have 25 tonnes of potatoes and no fish. First Harvest and North Wind start with fish, so build **Butcher & fishmonger** there first.
 
 Select a house. The orange bar beside the food plate shows how much of the household’s shared ration is covered. Each segment in the lower bar represents one recent food toward the next rank. Aristocrats see their own target. Click either the plate or the lower bar to switch between food details and the usual goods and services.
 
@@ -27,59 +27,65 @@ Vegetable beds and fruit trees share the common crop eligibility of potatoes on 
 | Population milestone | Unlocks |
 | --- | --- |
 | Starting settlement | Potato farm and fields, hunting and fishing |
-| 30 pioneers | Vegetable farm and vegetable beds |
+| 30 pioneers | Vegetable farm, vegetable beds and potato distillery |
 | 80 pioneers | Orchard and fruit trees, grain farm and grain fields |
 | 125 pioneers | Chicken farm and milk farm |
-| 25 settlers | Dairy, smokehouse, fish salter, fruit dryer, spice kitchen and pastry shop in Workshops |
+| 25 settlers | Dairy, fruit dryer, spice kitchen and pastry shop in Workshops |
 | 50 settlers | Sawmill, candle maker and clay pit |
-| 80 settlers | Nail smithy, charcoal burner, brickworks and stone quarry |
-| 120 settlers | Cooper, masonry yard and glassworks |
-| 240 settlers | Paper mill and large ore smelter |
+| 80 settlers | Nail smithy, charcoal burner, brickworks, stone quarry, cooper, smokehouse and fish salter |
+| 120 settlers | Paper mill, masonry yard and glassworks |
+| 170 settlers | Printing press |
+| 240 settlers | Large ore smelter |
 | 360 settlers | Brewery |
-| 120 citizens | Printing press |
+| 120 citizens | Furniture workshop |
 | 200 citizens | Rum distillery |
 
-The Farms grid ends at seven rows to keep the demolition hammer clear. Hemp, cotton, silk and indigo are in **Workshops**, rows 3 and 4. Tools, dairy and smokehouse are in row 1. Look for pastries at the end of row 5 and salted fish, dried fruit and spiced meat in row 6. The [sawmill and cooper](phase-5.md) occupy row 7. The well, charcoal burner, goldsmith, rope maker, lamp oil, tobacco goods and brewery are in **Pits, Mines**.
+The Farms grid ends at seven rows to keep the demolition hammer clear. Hemp, cotton, silk and indigo are in **Workshops**, rows 3 and 4. Tools, dairy and smokehouse are in row 1. Look for pastries at the end of row 5 and salted fish, dried fruit and spiced meat in row 6. The [sawmill and cooper](phase-5.md) occupy row 7. The well, charcoal burner, goldsmith, rope maker, lamp oil, tobacco goods, brewery and potato distillery are in **Pits, Mines**.
 
 ### Planning a chain
 
-Follow the arrows from the ingredients above the portrait to the products below. An hourglass shows the **time per tonne at 100% efficiency** in simulation minutes and seconds, rounded to the nearest second. The number on a good counts whole tonnes in the building. A slim orange strip on each output shows how close it is to the next whole tonne. Partial batches stay in the building. Use the original **Build fields** button beside the farm to plant the surrounding land.
+Follow the arrows from ingredients above the portrait to products below. **Joined inputs** are required together. A separate arrow with a **gold +** marks an optional supplement. For example, a chicken farm needs grain and can use straw to produce 25% more eggs and poultry. The straw icon turns grey when the bin is empty. The gold + remains visible. Cattle farms can use grain for extra cattle and straw for extra milk. Milk farms can use straw for extra milk.
 
-The placement bar estimates fertility. The percentage under the products compares recent output with the building’s target and stops at 100%. A farmer can reach that target even if some plots are poor. Walking, crop growth, missing supplies and full bins affect how much the building actually produces. A grain farm at 50% takes about a minute per tonne even though its hourglass still shows 0:30.
+**One hourglass below efficiency** gives the time in simulation minutes and seconds for every quantity beside an arrow at 100% efficiency. The potato distillery shows **2 t potatoes → 1 t spirits in 2:00**. In the same two minutes a brewery uses 2 t of hops, 4 t of grain and 1 t of barrels for 4 t of beer.
 
-| Building | Input time per tonne | Output time per tonne |
-| --- | --- | --- |
-| Sheep farm | Pasture | Wool 0:30 |
-| Weaving mill | Wool 0:30 | Cloth 0:30 |
-| Vegetable farm | Planted beds | Carrots 1:00, cabbage 2:00, onions 4:00 |
-| Orchard | Fruit trees | Apples 0:30, pears 1:00 |
-| Grain farm | Grain fields | Grain 0:30, straw 1:00 |
-| Chicken farm | Grain 2:00 | Eggs 4:00, poultry 8:00 |
-| Chicken farm with straw | Grain 2:00, straw 8:00 | Eggs 3:12, poultry 6:24 |
-| Potato farm | Potato fields and pasture | Potato spirits 2:00, potatoes 1:00 |
-| Brewery | Hops 1:00, grain 0:30, barrels 2:00 | Beer 0:30 |
-| Sawmill | Wood 0:20 | Planks 0:30 |
-| Cooper | Planks 0:30, nails 2:00 | Barrels 0:30 |
-| Rum distillery | Sugarcane 0:15, barrels 2:00 | Rum 0:30 |
-| Candle maker | Tallow 1:00, hemp 4:00 | Candles 1:00 |
-| Nail smithy | Iron 1:00, charcoal 2:00 | Nails 0:30 |
-| Paper mill | Wood 0:30, cloth 2:00 | Paper 0:30 |
-| Printing press | Paper 0:30, charcoal 4:00 | Books 1:00 |
-| Mill | Grain 0:15 | Flour 0:20 |
-| Bakery | Flour 0:10 | Bread 0:10 |
-| Milk farm | Pasture | Milk 0:30 |
-| Milk farm with straw | Straw 2:00 | Milk 0:24 |
-| Dairy | Milk 0:30, salt 2:00 | Cheese 0:30 |
-| Cattle farm | Pasture | Cattle 0:30, milk 2:00 |
-| Cattle farm with both supplements | Grain 1:00, straw 1:00 | Cattle 0:24, milk 1:36 |
-| Butcher | Cattle 0:15 | Beef 0:20, hides 1:20, tallow 2:40 |
-| Smokehouse | Game 2:00, wood 8:00, barrels 8:00 | Smoked meat 2:00 |
-| Fish salter | Fish 2:00, salt 8:00, barrels 8:00 | Salted fish 2:00 |
-| Fruit dryer | Apples 2:00, wood 8:00 | Dried fruit 2:00 |
-| Spice kitchen | Beef 2:00, spices 8:00 | Spiced meat 2:00 |
-| Pastry shop | Flour 2:00, sugar 4:00 | Pastries 2:00 |
+The clock uses the shortest whole number of seconds that gives whole tonnes for every good. It can change when a bonus takes effect. With a steady supply of straw, the chicken farm shows 32 minutes to express the bonus in whole tonnes. It produces throughout that time. The number on each icon counts whole tonnes in storage. The orange strip shows progress towards the next tonne. Use **Build fields** beside the portrait to plant a farm.
 
-One tonne of wool makes one tonne of cloth. A fully productive sheep farm can supply one weaving mill at full speed. Leave room for grazing. Sheep now need about a third less grazing for the same amount of wool. If the mill regularly runs out, check the pasture and the weaver's walking distance before building another mill.
+The placement bar estimates fertility. The percentage under the products compares recent output with the building’s target and stops at 100%. A farmer can reach that target even if some plots are poor. Walking, crop growth, missing supplies and full bins reduce actual output. At 50% efficiency a grain farm produces about 1 t of grain per minute, half the 2 t shown for 1:00.
+
+| Building | Inputs used | Products | Time |
+| --- | --- | --- | ---: |
+| Sheep farm | Pasture | 1 t wool | 0:30 |
+| Weaver's hut | 1 t wool | 1 t cloth | 0:30 |
+| Vegetable farm | Planted beds | 4 t carrots, 2 t cabbage, 1 t onions | 4:00 |
+| Orchard | Fruit trees | 2 t apples, 1 t pears | 1:00 |
+| Grain farm | Grain fields | 2 t grain, 1 t straw | 1:00 |
+| Chicken farm | 4 t grain | 2 t eggs, 1 t poultry | 8:00 |
+| Chicken farm with straw | 16 t grain, 4 t straw | 10 t eggs, 5 t poultry | 32:00 |
+| Potato farm | Potato fields | 1 t potatoes | 0:40 |
+| Potato distillery | 2 t potatoes | 1 t potato spirits | 2:00 |
+| Brewery | 2 t hops, 4 t grain, 1 t barrels | 4 t beer | 2:00 |
+| Sawmill | 3 t wood | 2 t planks | 1:00 |
+| Cooper | 4 t planks, 1 t nails | 4 t barrels | 2:00 |
+| Rum distillery | 8 t sugarcane, 1 t barrels | 4 t rum | 2:00 |
+| Candle maker | 4 t tallow, 1 t hemp | 4 t candles | 4:00 |
+| Nail smithy | 2 t iron, 1 t charcoal | 4 t nails | 2:00 |
+| Paper mill | 4 t wood, 1 t cloth | 4 t paper | 2:00 |
+| Printing press | 8 t paper, 1 t charcoal, 1 t cloth | 4 t books | 4:00 |
+| Mill | 4 t grain | 3 t flour | 1:00 |
+| Bakery | 1 t flour | 1 t bread | 0:10 |
+| Milk farm | Pasture | 4 t milk | 2:00 |
+| Milk farm with straw | 1 t straw | 5 t milk | 2:00 |
+| Dairy | 4 t milk, 1 t salt | 4 t cheese | 2:00 |
+| Cattle farm | Pasture | 4 t cattle, 1 t milk | 2:00 |
+| Cattle farm with both supplements | 8 t grain, 8 t straw | 20 t cattle, 5 t milk | 8:00 |
+| Butcher | 32 t cattle | 24 t beef, 6 t hides, 3 t tallow | 8:00 |
+| Smokehouse | 4 t game, 1 t wood, 1 t barrels | 4 t smoked meat | 8:00 |
+| Fish salter | 4 t fish, 1 t salt, 1 t barrels | 4 t salted fish | 8:00 |
+| Fruit dryer | 4 t apples, 1 t wood | 4 t dried fruit | 8:00 |
+| Spice kitchen | 4 t beef, 1 t spices | 4 t spiced meat | 8:00 |
+| Pastry shop | 2 t flour, 1 t sugar | 2 t pastries | 4:00 |
+
+One tonne of wool makes one tonne of cloth. A fully productive sheep farm can supply one weaver’s hut at full speed. Leave room for grazing. Sheep now need about a third less grazing for the same amount of wool. If the mill regularly runs out, check the pasture and the weaver's walking distance before building another mill.
 
 One full grain farm can supply four chicken farms or one brewery. Straw stays in its own bin until a cart or chicken farmer collects it. A chicken farmer with at least one tonne of grain can collect straw from the grain farm or the warehouse. Each complete grain batch with straw yields 25% more eggs and poultry. When the straw runs out, the icon turns grey and the farm keeps working at its regular speed.
 
@@ -87,7 +93,7 @@ Cattle and milk farms can work on pasture alone. On a successful collection, a v
 
 The coop has its own production cycle. Each completed batch compares the total weight of eggs and poultry actually added to storage with the recipe target for that batch. The first batch sets the displayed percentage. Each following batch moves the reading a quarter of the way towards the latest result, rounding the change up. When the coop is paused or both bins are full, the reading falls by one point per missed work step. Other buildings keep Anno’s original production history.
 
-A tavern sends a porter to collect one drink at a time from the local warehouse. It favours the least stocked unlocked drink. Each drink has its own 20 t limit. Pioneers prefer potato spirits. Settlers order spirits and beer. Citizens and merchants order all three. Customers can substitute another stocked drink if one runs out. The posted tavern price applies to the whole service, and the original wine stand still handles wine.
+Promotion still requires service at the house. A tavern sends a porter to collect one drink at a time from the local warehouse. It favours the least stocked unlocked drink. Each drink has its own 20 t limit. Pioneers prefer potato spirits. Settlers order spirits and beer. Citizens and merchants order all three. Customers can substitute another stocked drink if one runs out. The posted tavern price applies to the whole service, and the original wine stand still handles wine.
 
 Four grain farms supply two mills and one bakery if no grain goes to coops and no flour goes to pastries. One full milk farm supplies one dairy. Leave spare capacity for household consumption, spoilage and cart delays.
 
@@ -105,9 +111,9 @@ Allow room for the whole yard, including its working area. Roads run along the o
 | Clay pit, stone quarry | 3×4 | 4×3 |
 | Brickworks | 4×4 | 4×4 |
 
-The other Plus farms and workshops retain their 3×3 lots. Market stands still occupy one tile. For a road connection, use the middle of an edge. On an even edge either central tile works. The [lot table](../native/footprints.h) supplies the game build, computer opponents and handbook. Computer opponents can turn rectangular yards to fit an available site.
+The other Plus farms and workshops retain their 3×3 lots. Market stands still occupy one tile. A cart can collect goods from any tile along any side of a production building. Run a continuous road to an inland market hall. Diagonal contact and roads touching only a field do not count. The [lot table](../native/footprints.h) supplies the game build, computer opponents and handbook. Computer opponents can turn rectangular yards to fit an available site.
 
-Chicken farms and smokehouses use the bakery's 16-tile collection range. A worker still has to reach the supplies, and a cart needs a road to pick up the finished goods. If a grain farm fills up, check that the road reaches the farm entrance marked by a green arrow when placing the farm. A road touching a field or a different part of the building can leave grain waiting on the farm.
+Chicken farms and smokehouses use the bakery's 16-tile collection range. A worker still has to reach the supplies, and a cart needs a road to pick up the finished goods. If a grain farm fills up, check for **Road?** in the production panel. A connected farm can still wait for a free cart or space in town. Shorter routes and faster roads help a hall handle more loads.
 
 **Start a fresh world for the larger yards.** Older settlements can have roads or neighbouring buildings inside the expanded lots. The update does not move them. Keep those saves with their original build.
 
@@ -123,6 +129,7 @@ The following early industries cost the same for human and computer players. A f
 | Hunter | 10 | 3 |
 | Sheep farm | 7 | 3 |
 | Potato farm | 10 | 3 |
+| Potato distillery | 8 | 2 |
 | Fishing hut | 10 | 4 |
 | Weaver | 10 | 5 |
 | Tannery | 7 | 3 |
@@ -135,6 +142,8 @@ The following early industries cost the same for human and computer players. A f
 
 ### Deliveries and stock
 
+Computer opponents check their last vegetable farm, orchard, spice plantation and tobacco plantation before clearing a building site. They keep it if it is active, has at least four usable field tiles and has a cart route to an inland market hall. This does not prevent combat damage or change player demolition.
+
 Connect producers to a warehouse by road. Secondary goods such as onions, pears and tallow accumulate in their own bins as the building works. A warehouse cart can reserve a load once a tonne is available and the destination has room. Stock leaves the building at pickup and enters warehouse stock when the cart delivers it. Imported goods do not generate byproducts.
 
 Place a chicken farm so the nearby grain farm lights up in its work area. Leave a walkable path between their entrances and plant grain fields. The chicken farmer collects grain like a mill worker. The two top numbers show grain and straw inside the coop. The two lower icons show eggs and poultry awaiting pickup. Each bin holds 4 t. The cart takes poultry first if both products are ready. The production switch pauses feeding. The two pecking hens are decorative.
@@ -145,7 +154,7 @@ A **question mark with wheat** means the grain farmer lacks ripe crops to harves
 
 Build a milk farm on grass, then a dairy on a road near the warehouse. Supply salt from local production or imports. Check the milk and salt counters above the dairy picture. A question mark over a distant dairy can mean the worker cannot reach a supplier. Check the road and distance. Production stops if either input runs out.
 
-The warehouse **Consumer goods** tab has separate milk and cheese cells. Use **Load/unload ship → Consumer goods** and scroll down two rows for both products. Cheese can be consumed at the destination without a local dairy. Settlers and higher ranks pay 112 gold per tonne for cheese at **Meat, fish & dairy**. Cheese counts as dairy and processed food for five cycles.
+The warehouse **Consumer goods** tab has separate milk and cheese cells. Use **Load/unload ship → Consumer goods** and scroll down two rows for both products. Cheese can be consumed at the destination without a local dairy. Settlers and higher ranks pay 112 gold per tonne for cheese at **Butcher & fishmonger**. Cheese counts as dairy and processed food for five cycles.
 
 ### Reading the warehouse
 
@@ -217,20 +226,45 @@ Pioneers can buy fish from fishing huts, game from hunting lodges and potatoes f
 
 ### Food stands and retail prices
 
-Open **Public buildings**. The red canopy in the fourth column of the first row sells meat, fish, eggs and dairy. The yellow canopy just below it sells plant foods, baked goods and salt. Each has ten product buttons. Click a product to suspend sales of that good at this stand. Click the grey icon to resume. The lightning bolt pauses or resumes the stand and keeps the individual settings. Upkeep is 5 gold per minute per active stand.
+Build the **Butcher & fishmonger** for fish, game, beef, poultry and preserved meats. The **Greengrocer** sells potatoes, salt, fresh produce and dried fruit. Both are in **Public buildings**. In **Squares, Streets**, add the **Dairy stall** at 125 Pioneers for eggs, milk and cheese, then the **Baker's stall** at 25 Settlers for bread and pastries. Each stall takes one tile and costs 5 gold per minute while active.
 
-| Meat, fish & dairy | Gold/t | Produce & bakery | Gold/t |
-| --- | ---: | --- | ---: |
-| Fish | 60 | Potatoes | 38 |
-| Game | 64 | Bread | 66 |
-| Beef | 80 | Salt | 42 |
-| Salted fish | 92 | Carrots | 44 |
-| Smoked meat | 110 | Onions | 40 |
-| Spiced meat | 140 | Cabbage | 45 |
-| Eggs | 58 | Apples | 50 |
-| Poultry | 78 | Pears | 52 |
-| Milk | 54 | Dried fruit | 88 |
-| Cheese | 112 | Pastries | 125 |
+For a busy district, build a market in **Squares, Streets**. Each has all four counters at a single location. Select a department below the offers to see its products. Click a product to suspend sales there and click the grey icon to resume. The lightning bolt pauses the building without changing your product choices.
+
+| Market | Unlock | Size | Build price in gold | Gold per minute |
+| --- | --- | --- | ---: | ---: |
+| Individual stall | Varies by counter | 1×1 | 50 | 5 |
+| Town market | 240 Settlers | 4×4 | 650 | 24 |
+| Grand market | 250 Merchants | 4×4 | 1,800 | 40 |
+| Aristocrats' market | 500 Aristocrats | 5×5 | 3,600 | 65 |
+
+Leave a 4×4 plot for the Town market. The Grand market fits the same plot.
+
+Select a market to see the **24-tile search range** used by households. Double-click a Town, Grand or Aristocrats' market to see their combined coverage in the town. Double-click an individual stall to see just that specialty. A house inside the highlight still needs a passable route to an open counter with stock.
+
+A compact neighbourhood can cost less to serve with separate stalls. The large markets are optional, including the final one beyond the victory population target. They do not replace the market halls that send out carts.
+
+| Retail product | Counter | Gold per tonne |
+| --- | --- | ---: |
+| Fish | Butcher & fishmonger | 60 |
+| Game | Butcher & fishmonger | 64 |
+| Beef | Butcher & fishmonger | 80 |
+| Salted fish | Butcher & fishmonger | 92 |
+| Smoked meat | Butcher & fishmonger | 110 |
+| Spiced meat | Butcher & fishmonger | 140 |
+| Poultry | Butcher & fishmonger | 78 |
+| Potatoes | Greengrocer | 38 |
+| Salt | Greengrocer | 42 |
+| Carrots | Greengrocer | 44 |
+| Onions | Greengrocer | 40 |
+| Cabbage | Greengrocer | 45 |
+| Apples | Greengrocer | 50 |
+| Pears | Greengrocer | 52 |
+| Dried fruit | Greengrocer | 88 |
+| Eggs | Dairy stall | 58 |
+| Milk | Dairy stall | 54 |
+| Cheese | Dairy stall | 112 |
+| Bread | Baker's stall | 66 |
+| Pastries | Baker's stall | 125 |
 
 The white number on the product shows whole tonnes in town. The gold frame underneath shows what residents pay per tonne. A shopper pays in proportion to the amount bought. For example, a quarter tonne of game earns 16 gold. The town carries fractions of a coin forward between accounting cycles. Rank and climate do not change these rates. Port orders have separate prices.
 
@@ -300,23 +334,25 @@ Climate indices 3 and 4 increase loss by about half. Surplus salt can reduce raw
 
 ## Computer opponents and implementation
 
-AI households use the same diet, income and spoilage rules. The two AI modules keep one demand target for fish and potatoes, favour the scarcer staple, and reduce that target if game, beef and bread together reach four tonnes. If an island has less than 2 t of spirits and less than 4 t of potatoes, the planner keeps a full potato target even with surplus meat. This protects the tavern supply. With low salt, they increase an existing salt target by half if fish is plentiful or if there is milk but little cheese. With low spices they raise an existing spice target by half when combined game and beef reach four tonnes. These changes do not unlock goods early. Every 131 simulation seconds the planner checks for a missing food stand and tries to buy it near the existing one. It can start with either stand. From 80 pioneers the planner looks for a legal tavern site near the first homes, then a chapel from 125 pioneers. These purchases use the normal game commands and local materials.
+AI households use the same diet, income and spoilage rules. The two AI modules keep one demand target for fish and potatoes, favour the scarcer staple, and reduce that target if game, beef and bread together reach four tonnes. If an island has less than 2 t of spirits and less than 4 t of potatoes, the planner keeps a full potato target even with surplus meat. This protects the tavern supply. With low salt, they increase an existing salt target by half if fish is plentiful or if there is milk but little cheese. With low spices they raise an existing spice target by half when combined game and beef reach four tonnes. These changes do not unlock goods early. About every 66 simulation seconds the planner checks for a missing food stand. With no counter it looks for a legal site near the first homes. With one counter it tries to buy the other nearby. Covered markets satisfy both needs and obey the same population gates as player markets. From 80 pioneers the planner looks for a legal tavern site near the first homes, then a chapel from 125 pioneers. These purchases use the normal game commands and local materials.
 
-Potato farms make **spirits from planted potato beds** and **table potatoes from pasture**. Keep both types of ground nearby. A farm with only grass can fill the produce stand while the tavern stays empty. Allow time for crops to ripen and for the warehouse cart to pick up the spirits. Beer and rum both need [barrels](phase-5.md#barrels-and-trade). Potato spirits do not.
+The potato farm needs planted beds. Grass alone produces nothing. Use **Build fields**, leave a road to the warehouse and let a crop ripen. The Greengrocer and potato distillery compete for the same harvest. At ideal efficiency the farm harvests three tonnes in two minutes. One distillery uses two of those tonnes to make one tonne of spirits. Grow extra potatoes for the Greengrocer. Rivals estimate one still per 125 residents and adjust upwards for observed tavern demand, up to four. Before expanding, a rival checks that less than 2 t of drinks remain across town and taverns, no full tonne is awaiting collection at a still, and its farms could supply the proposed capacity. It budgets for four minutes of potatoes across all stills plus the last shopping cycle, 16 t of timber, 8 t of tools and 4,000 gold. Beer and rum both need [barrels](phase-5.md#barrels-and-trade). Potato spirits do not.
 
 An AI town initially budgets for three potato farms and two hunting lodges. Each additional 100 residents allows one more of each. The town can build one smokehouse plus another for every 300 residents. This check applies to proposed construction on that island. A falling population leaves existing farms intact. Human players have no such limit.
 
 An AI town with at least 500 gold and less than 6 t of spirits checks up to four existing potato farms each planning cycle. It looks for a farm with fewer than twelve beds in the surrounding 7×7 area and orders enough for up to fourteen. It pays the normal planting cost and leaves existing roads, buildings and crops in place. The original farmers, carts, tavern porters and household shoppers do the work.
 
-For additional farms and workshops the planner checks up to three market districts for a legal roadside site. The starting district rotates each pass, giving later outposts a chance. The rotation starts over after a load. It can order a potato, milk, grain, vegetable or fruit farm and plant up to sixteen suitable plots on field farms. Workshops still require a local supply of ingredients. It starts this search with at least twelve tools and twenty wood. The supplementary AI planner waits until 25 settlers before adding vegetable farms or orchards. Human farm unlocks are unchanged. The planner skips locked industries, duplicates and products already stocked at two tonnes or more. It orders at most one main building per pass. The original opponent handles roads, voyages and founding colonies.
+For additional farms and workshops the planner checks up to three market districts for a legal roadside site. The starting district rotates each pass, giving later outposts a chance. The rotation starts over after a load. It can order a potato, milk, grain, vegetable or fruit farm and plant up to sixteen suitable plots on field farms. Workshops still require a local supply of ingredients. It starts this search with at least twelve tools and twenty wood. The supplementary AI planner waits until 25 settlers before adding vegetable farms or orchards. Human farm unlocks are unchanged. The planner skips locked industries, duplicates and products already stocked at two tonnes or more. It orders at most one main building per pass. The original opponent handles the main road network, voyages and founding colonies.
 
-After 25 settlers, the planner prioritizes a first smokehouse if the town has 1 t of barrels, 8 t of game, 12 t of timber, 3 t of tools and 1,500 gold. The planner can add a pioneer house on open land near both stands and an existing road. From 30 pioneers it can help a town reach 16 homes. It checks for at least seven residents per existing home, 12 t of basic food, 15 t of wood, 4 t of tools, 2 t of cloth, 1 t of leather and 2,000 gold. From 25 settlers its limit rises to 38 houses or 400 residents. The original controller can still expand. Once the toolsmith unlocks, the planner can prioritize the first toolsmith over a smokehouse when tools drop below 20 t. It needs 3 t of iron, 3 t of tools, 8 t each of bricks and wood, and 2,000 gold. The AI looks for a road connection to an inland market hall for these two workshops. A coastal warehouse alone left full bins in testing. Human placement rules are unchanged. The planner searches within nine tiles of the site in each direction. The supplementary planner defers ordinary new workshops and farms below 4,000 gold at this stage. When building upkeep exceeds smoothed sales by more than 60 gold per minute, this threshold rises to 8,000.
+A town with eight tonnes of potatoes and no recent potato sales can try a second Greengrocer near three or more underserved homes. The town needs a legal site, construction supplies and at least 1,000 gold. Covered markets already serve produce. After two vegetable farm purchases without vegetables reaching stores, the planner retries less often and looks for mature beds near a cart route before paying for fresh fields. Growing and ripe beds count towards planting. With 4,500 gold it can also place buy orders for salt and carrots in spare trade slots. A merchant must still deliver them.
+
+From 80 settlers, the planner prioritizes a first smokehouse if the town has 1 t of barrels, 8 t of game, 12 t of timber, 3 t of tools and 1,500 gold. The planner can add a pioneer house on open land near both stands and an existing road. From 30 pioneers it can help a town reach 16 homes. It checks for at least seven residents per existing home, 12 t of basic food, 15 t of wood, 4 t of tools, 2 t of cloth, 1 t of leather and 2,000 gold. From 25 settlers its limit rises to 38 houses or 400 residents. The original controller can still expand. Once the toolsmith unlocks, the planner can prioritize the first toolsmith over a smokehouse when tools drop below 20 t. It needs 3 t of iron, 3 t of tools, 8 t each of bricks and wood, and 2,000 gold. The AI looks for a road connection to an inland market hall for these two workshops. A coastal warehouse alone left full bins in testing. Human placement rules are unchanged. The planner searches within nine tiles of the site in each direction. The supplementary planner defers ordinary new workshops and farms below 4,000 gold at this stage. When building upkeep exceeds smoothed sales by more than 60 gold per minute, this threshold rises to 8,000.
 
 ### Supply and recovery
 
 - The supplementary planner traces roads to inland market halls before commissioning grain, milk, vegetable and fruit farms, tanneries or coops. A road beside a building can still lead to a dead end. For coops and smokehouses, the path may include at most five road tiles, counting bends. The original controller can still choose its own grain sites. Human construction is unchanged.
 - With at least six tonnes of fish and game combined, the planner can add a second animal stand. It looks for at least three occupied homes more than ten tiles from the first stand that have no active protein variety. At least one must have less than three quarters of its food target. The stand goes near the center of these homes if a legal roadside site is available. The settlement needs 1,000 gold, two tonnes of tools and four tonnes of wood before attempting the purchase.
-- Starting at the tavern unlock, alternate planning passes can prioritize a lost potato farm, tannery or weaver. The town needs at least 1,500 gold, four tonnes of tools and ten tonnes of wood. Losing all potato farms with less than two tonnes of drinks in stores can trigger a four-tonne spirits bid. A staple shortage still takes priority. After a successful farm purchase, the supplementary planner waits eight planning passes before buying another farm, even if the original controller clears it. Loading clears the delay. The original controller can still build farms during this wait. A replacement tannery needs five tonnes of hides and a weaver needs eight tonnes of wool. Both require less than three tonnes of their finished product in town.
+- Starting at the tavern unlock, alternate planning passes can prioritize a lost potato farm, tannery or weaver. The town needs at least 1,500 gold, four tonnes of tools and ten tonnes of wood. Losing all potato farms with less than two tonnes of drinks in stores can trigger a four-tonne spirits bid. A staple shortage still takes priority. After a successful purchase the supplementary planner waits eight planning passes for a potato farm, five for vegetables and four for other farms before buying another farm, even if the original controller clears it. Loading clears the delay. The original controller can still build farms during this wait. A replacement tannery needs five tonnes of hides and a weaver needs eight tonnes of wool. Both require less than three tonnes of their finished product in town.
 - Once a town has unlocked settler production, the planner can replace its last hunting lodge on alternate passes. It needs less than eight tonnes of fish and game combined and less than sixteen tonnes of staples. It checks for 1,500 gold, four tonnes of tools, eight tonnes of timber and a road to an inland hall. A successful purchase starts a separate four-pass wait. The hunter still needs game in range.
 - After nine inland halls the AI delays placing another small hall only when it has less than 6,000 gold and sales below upkeep. A port or a hall upgrade remains eligible. A town can offer surplus salt, hides, charcoal and grain for export, reserving 12, 16, 12 and 16 tonnes respectively.
 

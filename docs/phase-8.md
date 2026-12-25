@@ -6,18 +6,31 @@ Both goals run in the background. Either victory leaves the world playable. A wi
 
 Town supplies are municipal orders. The town draws whole tonnes from goods already delivered to its warehouse. These orders never feed a resident or create retail revenue. Shoppers still have to bring food home. Keep a reserve for town use when exporting.
 
-The supply row shows stock from left to right. A red cross means a delivery is overdue. Hover over the corresponding house upgrade button to see a missing supply. One missing invoice is retried each simulation minute, with no accumulated back orders. Restocking can therefore restore service before the next regular bill.
+A red cross in Town supplies marks an overdue delivery. Hover over the house upgrade button to see what is missing. The town retries each overdue bill every game minute. A long shortage still costs just one payment when stock returns.
+
+**Building upkeep**
+
+Ordinary buildings only cost gold to maintain. Workshops still need ingredients for production. The building panel shows construction materials above the price and recurring costs beside hourglasses below it.
+
+| Building upkeep | Buildings | Quantity | Schedule |
+| --- | --- | --- | --- |
+| Books | School, Upgraded school, University | 1 t per building once Citizens arrive | Every 4 minutes |
+| Repairs | Chapel upgrade, Church, Cathedral, Upgraded school, University | 1 t of planks and 1 t of nails per group of up to 4 | Every 6 minutes |
+
+Count all eligible buildings in the same town together. A church and an upgraded school share one repair payment. Adding a fifth eligible building raises the bill to two tonnes of each good. The repair counter shows complete pairs in stock. The town takes neither good until it can pay the whole bill.
+
+Schools and churches keep working during a shortage. Citizens and higher ranks grow more slowly and cannot upgrade until the town catches up. Pioneers and Settlers can still advance. Citizens also need a school or university in town. An overdue bill resets an unfinished prosperity streak. Hunger stays independent.
+
+**Population demand**
 
 | Supply | Starts when | Quantity | Schedule |
 | --- | --- | --- | --- |
-| Books | Citizens live in town | 1 t per school or university | Every 4 minutes |
 | Furniture | Merchants arrive | 1 t per 200 wealthy residents | Every 6 minutes |
 | Lighting | Merchants arrive | 1 t of candles or lamp oil per 200 wealthy residents | Every 2 minutes |
 | Luxury goods | Merchants arrive | 1 t of jewelry or silk cloth per 200 wealthy residents | Every 4 minutes |
-| Repairs | Advanced civic buildings exist | 1 t of planks and 1 t of nails per four buildings | Every 6 minutes |
 | Spices | Aristocrats arrive | 1 t per 150 Aristocrats | Every 3 minutes |
 
-Wealthy residents include Merchants and Aristocrats. Round each group up. A lighting or luxury invoice must be filled with one product. Repairs take both goods together. The repair count shows the number of complete pairs. At Citizen level a town needs a school. A late bill reduces the growth bonus and prevents affected homes from advancing. It does not lower the hunger bar. Existing construction and promotion costs still apply.
+Wealthy residents include Merchants and Aristocrats. Round each group up. Each lighting or luxury bill needs one product in full. Furniture used in construction is a one-time cost. Recurring furniture demand depends only on the number of wealthy residents.
 
 ## Prosperity
 

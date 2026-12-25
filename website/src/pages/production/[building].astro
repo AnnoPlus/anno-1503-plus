@@ -4,7 +4,7 @@ import Sprite from "../../components/Sprite.astro"
 import Shell from "../../components/Shell.astro"
 import Heading from "../../components/Heading.astro"
 import { ArrowRight } from "lucide-astro"
-import { url, buildings, goodPath, optional, weaponChoice, slug, type Building } from "../../lib/game"
+import { construction, url, buildings, goodPath, optional, weaponChoice, slug, type Building } from "../../lib/game"
 export function getStaticPaths() {
   return buildings.map((b) => ({ params: { building: slug(b.name) }, props: { b } }))
 }
@@ -12,6 +12,7 @@ interface Props {
   b: Building
 }
 const { b } = Astro.props
+const bill = construction.find((plan) => plan.id === b.id)
 const examples = panels
   .filter((p) => p.title.startsWith("Production ·"))
   .flatMap((p) => p.states.filter((s) => s.name.split(" · ")[1] === String(b.id)))
@@ -121,6 +122,16 @@ const rows = [
       </div>
     )}
     <div class="prose">
+      {bill && (
+        <p>
+          <strong>Wood and fittings</strong>{" "}
+          {bill.materials.map((m, j) => (
+            <>{j > 0 && " · "}<a href={goodPath(m)}>{m.tons} t {m.name}</a></>
+          ))}
+          <br />
+          Select the building in Anno for the full price, including gold and basic materials.
+        </p>
+      )}
       {b.upkeep && (
         <div class="notice">
           Running cost <strong>{b.upkeep[1]} gold/min</strong> per building · Paused {b.upkeep[0]}{" "}
@@ -133,7 +144,9 @@ const rows = [
         </div>
       )}
       <p>
-        Hourglasses show minutes and seconds per tonne at full efficiency. For the selected period,
+        In Anno, the clock below efficiency applies to every arrow. Joined inputs are required
+        together. A gold + marks an optional supplement. The planner’s hourglasses give minutes
+        and seconds per tonne at full efficiency. For the selected period,
         inputs round up to whole tonnes to set aside. Outputs show complete tonnes. Walking time, storage
         and deliveries affect actual production.
       </p>

@@ -298,8 +298,8 @@ static inline u32 local_yield(void *job, u32 id, u32 good) {
     return good == recipe.second ? (bins >> 11) * recipe.size2 : 0;
 }
 static inline u32 third_input(u32 id) {
-    if (id == 1059)
-        return 33; /* upholstery cloth */
+    if (id == 1059 || id == 1053)
+        return 33; /* upholstery or bookbinding cloth */
     return id == 1014 || id == 1042 || id == 1044 ? BARRELS : 0;
 }
 static inline int cask_job(u32 id) {
@@ -345,7 +345,10 @@ typedef struct {
        Keep the same two bytes on disk. Zero means no managed sale. */
     u8 turn : 2, offer : 6;
     u8 candidate : 4, ask_slot : 3, discount : 1;
-    u8 next_workshop, district;
+    /* The workshop cursor needs five bits. Back off failed vegetable
+       harvests without moving the accounting arrays or growing the save. */
+    u8 next_workshop : 5, garden_attempts : 3;
+    u8 district;
     u16 current[PERISHABLE], previous[PERISHABLE];
 } Accounts;
 _Static_assert(0x3298 + sizeof(Accounts) <= 0x3320, "City account storage");

@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 import fertility
 import market
 import ui_catalog
+import status_preview
 import atlas as art
 
 # Texture offsets in the installed Plus inventory.
@@ -40,8 +41,12 @@ def sprite(data, frame):
     return result
 
 
-def yields(game, suffix):
+def status_icons(game, suffix, *, installed=False):
     data = (game / f"ToolGfx/statusbaraddon{suffix}.tex").read_bytes()
+    if installed:
+        frames = art._frames(data)
+        if fertility.WIDE_FRAME in frames:
+            return {n: sprite(data, frame) for n, frame in frames.items() if n < 58 or n >= 61}
     # Render from the untouched stock frames even on a previously patched PC.
     blocks = [
         data[a:b]
@@ -50,7 +55,11 @@ def yields(game, suffix):
     ]
     data = fertility.texture(art._chunk("ANNO", b"".join(blocks)))
     frames = art._frames(data)
-    icons = [sprite(data, frames[n]) for n in (41, 42, 44, 46, 47, 49, 50, 61, 62)]
+    return {n: sprite(data, frame) for n, frame in frames.items() if n < 58 or n >= 61}
+
+
+def yields(status):
+    icons = [status[n] for n in (41, 42, 44, 46, 47, 49, 50, 61, 62, 69, 70)]
     strip = Image.new(
         "RGBA",
         (sum(i.width + 4 for i in icons), max(i.height for i in icons)),
@@ -172,7 +181,7 @@ def panel(path):
 
 def check_bar(path, strip):
     # The rightmost pixels carry a changing yield bar. Match the rest
-    # of each icon to the native sprite, at the original 40px spacing.
+    # of each icon to the native sprite, at the live island spacing.
     bar = Image.open(path).convert("RGB")
     if bar.width > 2048 or bar.height > 128:
         raise ValueError("Supply a bottom-bar crop, not a desktop capture")
@@ -185,7 +194,7 @@ def check_bar(path, strip):
             if at < 0 or at % 3:
                 return ["Carrot fertility tile is missing or changed"]
             top, left = divmod(at // 3, bar.width)
-        x = left + i * 40
+        x = left + i * fertility.CROP_STEP
         if bar.crop((x, top, x + 24, top + 30)).tobytes() != tile.tobytes():
             return ["Live fertility icons differ from the preview"]
     return []
@@ -212,7 +221,13 @@ def preview(args, catalog):
         proof, boxes = render(args.game, suffix, plan, portrait)
         proof.save(args.out / f"market{suffix}.png")
         boxes.save(args.out / f"bounds{suffix}.png")
-        strip = yields(args.game, suffix)
+        status = status_icons(args.game, suffix)
+        if not suffix:
+            draft = args.out / "status.tmp"
+            installed = status_icons(args.game, suffix, installed=True)
+            draft.write_text(status_preview.editor(args.game, installed, catalog["goods"], args.bar_scene))
+            draft.replace(args.out / "status.html")
+        strip = yields(status)
         strip.save(args.out / f"crops{suffix}.png")
         if args.bar and not suffix:
             errors.extend(check_bar(args.bar, strip))
@@ -255,7 +270,7 @@ def preview(args, catalog):
                 boxes = [
                     [name, j * (size + 4), 0, size, size]
                     for j, name in enumerate(
-                        [*(f"Crop {i + 1}" for i in range(7)), "Carrots", "Apples"]
+                        [*(f"Crop {i + 1}" for i in range(7)), "Carrots", "Apples", "Clay", "Stone"]
                     )
                 ]
             state["views"].append(
@@ -335,6 +350,7 @@ def main():
             )
         ),
     )
+    parser.add_argument("--bar-scene", type=Path, help="Local 1675 × 219 gameplay strip for the status editor")
     parser.add_argument("--out", type=Path, default=ROOT / "target/ui-preview")
     parser.add_argument("--config", type=Path, default=market.CONFIG)
     parser.add_argument(
@@ -371,6 +387,8 @@ def main():
                 *native.glob("*.h"),
                 native / "economy.c",
                 native / "ui_host.c",
+                native / "material_bar.c",
+                args.game / "ToolGfx/HelpNormal.zei",
                 *native.glob("*.py"),
                 *native.glob("art/*.png"),
                 *(args.captures.glob("*.png") if args.captures else []),
@@ -401,6 +419,8 @@ def main():
                     args.bar,
                     native / "ui_preview.html",
                     native / "house_editor.html",
+                    native / "status_editor.html",
+                    args.bar_scene,
                 )
                 if path
             ),

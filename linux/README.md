@@ -1,6 +1,6 @@
 # Two Steam entries on Linux
 
-This source-build installer is for native Linux Steam, one local Steam profile and the default Steam library under `~/.local/share/Steam`. It was tested with Proton Experimental and English History Edition build 13895867. It needs Bash, GNU cp, procps, Python and uv. It does not apply to the existing beta.1 download.
+This source-build installer is for native Linux Steam, one local Steam profile and the default Steam library under `~/.local/share/Steam`. It was tested with Proton Experimental and English History Edition build 13895867. It needs Bash, GNU cp, procps, Python and uv. The downloadable installers patch one installation in place.
 
 1. Restore the original game with the uninstaller that installed Plus, if necessary. Keep your saves and any custom world codes. Start the stock game once, choose English and exit Anno and Steam completely.
 2. Follow the [native build instructions](../CONTRIBUTING.md) to create a matching set of tools and game changes in `dist/`.

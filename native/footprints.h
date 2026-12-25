@@ -37,12 +37,15 @@ static inline Lot lot_for(unsigned id, unsigned direction) {
     LOT(1006, 3, 3)  /* Bowyer */
     LOT(1008, 3, 3)  /* Tobacco manufactory */
     LOT(1009, 4, 3)  /* Dye works */
+    LOT(1010, 4, 4)  /* Cannon workshop */
     LOT(1012, 4, 3)  /* Heavy weapons workshop */
     LOT(1013, 3, 3)  /* Rum distillery */
     LOT(1014, 3, 3)  /* Brewery */
     LOT(1017, 3, 3)  /* Ore smelter */
     LOT(1018, 3, 3)  /* Butcher’s shop */
     LOT(1019, 3, 3)  /* Smith */
+    LOT(1020, 5, 5)  /* Shipyard */
+    LOT(1021, 8, 8)  /* Shipyard */
     LOT(1022, 4, 3)  /* Salt works */
     LOT(1023, 3, 3)  /* Tannery */
     LOT(1027, 3, 3)  /* Tailor’s shop */
@@ -54,6 +57,7 @@ static inline Lot lot_for(unsigned id, unsigned direction) {
     LOT(1036, 3, 3)  /* Axe and lance workshop */
     LOT(1037, 3, 3)  /* Swordsmith */
     LOT(1039, 3, 3)  /* Goldsmith */
+    LOT(1038, 4, 4)  /* Cannon workshop */
     LOT(1040, 2, 2)  /* Chicken farm (earlier ID) */
     LOT(1041, 3, 3)  /* Dairy */
     LOT(1042, 3, 3)  /* Smokehouse */
@@ -74,6 +78,7 @@ static inline Lot lot_for(unsigned id, unsigned direction) {
     LOT(1057, 3, 3)  /* Masonry yard */
     LOT(1058, 4, 3)  /* Glassworks */
     LOT(1059, 3, 3)  /* Furniture workshop */
+    LOT(1060, 3, 3)  /* Potato distillery */
     LOT(1203, 3, 4)  /* Salt mine */
     LOT(1205, 3, 4)  /* Ore mine */
     LOT(1206, 3, 4)  /* Gold mine */
@@ -82,8 +87,16 @@ static inline Lot lot_for(unsigned id, unsigned direction) {
     LOT(1214, 3, 4)  /* Gem mine */
     LOT(1216, 3, 4)  /* Large ore mine */
     LOT(1217, 3, 4)  /* Large ore mine II */
-    LOT(1310, 1, 1)  /* Meat, fish & dairy */
-    LOT(1311, 1, 1)  /* Produce & bakery */
+    LOT(1310, 1, 1)  /* Butcher & fishmonger */
+    LOT(1311, 1, 1)  /* Greengrocer */
+    LOT(1312, 1, 1)  /* Dairy stall */
+    LOT(1319, 1, 1)  /* Baker's stall */
+    LOT(1322, 4, 4)  /* Town market */
+    LOT(1323, 4, 4)  /* Grand market */
+    LOT(1324, 5, 5)  /* Aristocrats' market */
+    LOT(1346, 5, 4)  /* School */
+    LOT(1347, 5, 4)  /* Upgraded school */
+    LOT(1379, 6, 5)  /* University */
     LOT(1315, 1, 1)  /* Tobacco and spice stand */
 #undef LOT
     default: lot = (Lot){3, 3};

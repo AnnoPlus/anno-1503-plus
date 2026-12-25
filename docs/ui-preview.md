@@ -4,6 +4,14 @@ Run `./ui-preview --open --watch` in the repository. The browser opens the local
 
 The report needs the English Plus installation, a C11 compiler available as `cc` and uv. Use `ANNO1503_DIR` or `--game` for another Plus installation. The compiler builds a local recorder in a temporary directory. It does not load Anno or write to the installation. Keep the report, screenshots and game assets out of source control and packages.
 
+## Bottom bar
+
+Choose **Edit bottom bar** or open `target/ui-preview/status.html` after generating the workshop. The editor reproduces the standard 1920 × 1080 layout across the 1675-pixel map area. The 245-pixel sidebar is separate. The default preview uses all ten construction materials and the seven-cell jungle row. Quantities are editable examples. Switch to **999 t · 99,999 residents** to check crowding, then compare **Try wider material spacing** with **Show current game layout**. Changes stay in browser storage. Reset restores the full sample.
+
+At screen widths of 1600 pixels and above the game uses a longer stone background. The detail view marks the 1300-pixel redraw limit when **Show bounds** is on. Smaller screens retain the original background and tighter spacing. PNG downloads omit the guides. Export settings saves a JSON draft for review. The editor does not patch Anno.
+
+For local map context, add `--bar-scene PATH.png` to the preview command. Capture the unobscured region at x=0, y=861, width=1675, height=219 on the game PC. Only the terrain above the bar and the empty stone filler to the right of the island cells are used. Without a capture the workshop renders a standalone bar. Keep all generated previews and screenshots private.
+
 ## Checking building footprints
 
 Run `npm run dev:game -- --port 15806` from [the handbook](../website/README.md) and open [Building footprints](http://127.0.0.1:15806/footprints/). **Rotate all** turns the buildings and their tile outlines together. **Tile grid** fades the artwork to reveal the occupied tiles. Pause the animation for still comparisons. Each download matches the current angle and animation setting. **Original artwork** opens the full source sheets.
@@ -22,7 +30,7 @@ uv run --no-project --with playwright python native/test_house_editor.py target/
 
 ## Reviewing production changes
 
-Design new production layouts in the browser first. Review both sizes with Browser MCP, including the longest timer and any optional inputs. Check the original field shortcut on farms. For a workshop, use the same arrow sprite above and below the portrait and keep each hourglass in its product column. After layout approval, test the native version in a disposable session without saving.
+Design new production layouts in the browser first. Review both sizes with Browser MCP, including the longest timer and any optional inputs. Check the original field shortcut on farms. Check the joined arrows on both sides of the portrait. Each input line must touch the bottom of its icon, with the amount beside the shaft. Each optional feed needs its own straight arrow and gold + even with an empty bin. Verify one clock below efficiency. After layout approval, switch between recipes in Anno and save a separate test checkpoint.
 
 ## Reviewing the settler house
 
@@ -32,7 +40,7 @@ The original plate and the bottom row both open food details. The upgrade button
 
 ## Reviewing the split market design
 
-Open **Food stands** in Buildings to compare the two stands side by side at standard or compact size. The next two states show each stand separately. The old six-slot panel remains under **Legacy food market** for comparisons with earlier screenshots.
+Open **Food stands** in Buildings to compare the four counters side by side at standard or compact size. The next four states show each stand separately. The old six-slot panel remains under **Legacy food market** for comparisons with earlier screenshots.
 
 The recorder reads the twenty products, locations and retail prices from [food_stands.h](../native/food_stands.h). Every good has one owner and a unique rate in gold per tonne. Salt goes to the produce stand. Stock counts are examples. A shopper buying 1/256 tonne of cheese at 112 gold per tonne contributes 112/256 gold and the town carries the fractional balance forward until it can pay a whole coin.
 
@@ -48,10 +56,10 @@ Use `./ui-preview --stock target/stock --watch --open` with a separate unmodifie
 
 | Area | Preview and checks |
 | --- | --- |
-| Food market and island fertility | Two ten-product stands and a legacy reference, both atlas sizes, layout collisions, price frames, upkeep clearance, crop texture and spacing |
-| Production and tavern | Every balanced recipe, both coop IDs with and without straw, planting shortcuts, extra goods, matching arrows, whole tonnes, progress strips, hourglasses, efficiency and upkeep |
+| Food market and island fertility | Four specialist stands and a legacy reference, both atlas sizes, layout collisions, price frames, upkeep clearance, crop texture and spacing |
+| Production and tavern | Every balanced recipe, both coop IDs with and without straw, planting shortcuts, extra goods, joined arrows, optional feed, whole tonnes, progress strips, shared clock, efficiency and upkeep |
 | Homes and market halls | Every tier, extra food deliveries, sales, spoilage, sample need bars, ready and locked upgrades, costs, no button at the final tier, upgrade hit areas |
-| Construction | Farm, workshop, mine and public building grids in normal, pressed and locked states, including clearance from demolition |
+| Construction | Farm, workshop, mine, public building and Squares and Streets grids in normal, pressed and locked states, including clearance from demolition |
 | Storage and shipping | Warehouse tabs, raw and consumer pickers, all transfer scroll positions, cargo holds, port orders, automatic routes, product prices and disabled goods |
 | LAN and scenarios | Native selector captions, search and error states, limit values and installed Plus mission briefings on parchment |
 | Map artwork | Plus buildings and field stages in four orientations at three zooms, animated coops, model depth and selected installed ship depth frames |
@@ -66,7 +74,7 @@ Open **Trade → Automatic routes** to compare the two load and two unload tabs.
 
 ## Comparing screenshots
 
-At 1920 × 1080 capture the sidebar from x=1675, y=248 at 245 × 750 pixels. Keep the original PNG resolution. For the market, enable all products. For the fertility test keep the mouse over a discovered island and crop the bottom bar from x=0, y=1020 at 920 × 60 pixels, including both new crops. Adjust crop origins for the display.
+At 1920 × 1080 capture the sidebar from x=1675, y=248 at 245 × 750 pixels. Keep the original PNG resolution. For the market, enable all products. For the fertility test keep the mouse over a discovered island and crop the bottom bar from x=0, y=1020 at 1000 × 60 pixels, including both new crops and any mineral bonus. Adjust crop origins for the display.
 
 ```sh
 ./ui-preview --open --captures target/ui-live \
@@ -80,7 +88,7 @@ Place any of the following original PNGs in the directory supplied to `--capture
 
 | Files | View |
 | --- | --- |
-| `stand-meat.png`, `stand-produce.png` | All ten goods at each active stand with sales enabled |
+| `stand-meat.png`, `stand-produce.png`, `stand-dairy.png`, `stand-baker.png` | All products at each active stand with sales enabled |
 | `production-825.png`, `tavern.png`, `home-0.png`, `hall-1.png` | Vegetable farm, tavern, locked pioneer house and first market hall |
 | `farms.png`, `workshops.png`, `mines.png`, `public-buildings.png` | Construction grids |
 | `inventory.png`, `inventory-consumer.png`, `picker.png`, `picker-consumer.png` | Raw materials and consumables in storage and trade |

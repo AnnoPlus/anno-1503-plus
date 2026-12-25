@@ -251,8 +251,17 @@
   align-items: flex-start;
   justify-content: space-between;
 }
+/* Keep the artwork centred even in browsers that lay out an open
+   dialog after the entire gallery. */
+main:has(+ #viewer[open]) {
+  opacity: 0.45;
+}
 #viewer {
-  margin: auto;
+  position: fixed;
+  z-index: 100;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
   padding: 26px 18px;
   text-align: center;
   max-height: 94dvh;

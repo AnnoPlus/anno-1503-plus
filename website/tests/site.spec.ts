@@ -176,7 +176,7 @@ test("the Discord community link is integrated across navigation, home, chapters
 test("goods connect to illustrated workshops and retail stalls", async ({ page }) => {
   await page.goto("goods/fish/")
   await expect(
-    page.locator(".chain a").filter({ hasText: "Meat, fish & dairy" }).locator("img"),
+    page.locator(".chain a").filter({ hasText: "Butcher & fishmonger" }).locator("img"),
   ).toBeVisible()
   await page.goto("goods/flour/")
   await expect(page.locator(".chain a img")).toHaveCount(await page.locator(".chain a").count())

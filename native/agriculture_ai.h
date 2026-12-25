@@ -1,5 +1,13 @@
 #pragma once
 #include "footprints.h"
+#include "construction.h"
+static int masonry_ready(void *city, Masonry bill) {
+    return *stock(city, PLANKS) >= 256u * bill.planks &&
+           *stock(city, NAILS) >= 256u * bill.nails &&
+           *stock(city, CUT_STONE) >= 256u * bill.stone &&
+           *stock(city, GLASS) >= 256u * bill.glass &&
+           *stock(city, FURNITURE) >= 256u * bill.furniture;
+}
 /* Supplement the stock AI's farms and trade routes. The two ordinary
    computer controllers expose the same city and island interfaces.
    No client identity, real time or random state enters this decision. */
@@ -16,8 +24,8 @@ static const Industry industries[] = {
     {1022, 3, SALT, 3, 0, 3, 0},
     {1041, 4, CHEESE_WHEEL, FRESH_MILK, SALT, 3, 2},
     {1043, 3, FRESH_EGGS, GRAIN, 0, 4, 0},
-    {1044, 4, SALTED_FISH, FISH, SALT, 8, 3},
-    {1042, 4, SMOKED_MEAT, GAME, WOOD, 8, 16},
+    {1044, 6, SALTED_FISH, FISH, SALT, 8, 3},
+    {1042, 6, SMOKED_MEAT, GAME, WOOD, 8, 16},
     {1045, 4, DRIED_FRUIT, APPLES, WOOD, 4, 16},
     {1046, 4, SPICED_MEAT, BEEF, SPICES, 6, 2},
     {1047, 4, PASTRIES, FLOUR, SUGAR, 5, 3},
@@ -26,11 +34,11 @@ static const Industry industries[] = {
     /* Keep an iron reserve for tools. Split the timber chain from
        sugar production so temperate settlements can preserve food. */
     {1051, 6, NAILS, IRON, CHARCOAL, 6, 2},
-    {1049, 7, BARRELS, PLANKS, NAILS, 4, 2},
+    {1049, 6, BARRELS, PLANKS, NAILS, 4, 2},
     {1048, 5, PLANKS, WOOD, 0, 32, 0},
     {1050, 5, CANDLES, TALLOW, 16, 3, 2},
-    {1053, 11, BOOKS, PAPER, CHARCOAL, 4, 2},
-    {1052, 9, PAPER, WOOD, 33, 32, 6},
+    {1053, 8, BOOKS, PAPER, CHARCOAL, 4, 2},
+    {1052, 7, PAPER, WOOD, 33, 32, 6},
     /* Fuel also feeds brickworks and glassworks without an iron mine. */
     {1035, 6, CHARCOAL, WOOD, 0, 28, 0},
     {1055, 6, BRICKS, CLAY, CHARCOAL, 4, 2},
@@ -39,9 +47,10 @@ static const Industry industries[] = {
     {1059, 11, FURNITURE, PLANKS, NAILS, 4, 3},
     {1054, 5, CLAY, WOOD, 0, 26, 0},
     {1056, 6, QUARRIED_STONE, WOOD, 0, 24, 0},
+    {1060, 1, SPIRITS, POTATO, 0, 5, 0},
 };
 enum { INDUSTRIES = sizeof(industries) / sizeof(*industries) };
-_Static_assert(INDUSTRIES <= 32, "Industry mask overflow");
+_Static_assert(INDUSTRIES <= 32, "Industry mask and cursor overflow");
 static u32 has_industry(u32 id) {
     u32 built = 0;
     for (u32 j = 0; j < INDUSTRIES; j++)
@@ -52,7 +61,7 @@ static u32 has_industry(u32 id) {
 /* Stock targets follow the next construction bill. Two tonnes in one
    pit bin say nothing about the other bin or a competing workshop. */
 static int supplied_industry(void *city, u32 mask, const Industry *i) {
-    u32 tons = 2;
+    u32 tons = i->id == 1048 ? 12 : 2;
     if (mask & BIT(7)) {
         if (i->id == 1054 && *stock(city, SAND) < 2 * 256 && *stock(city, GLASS) < 2 * 256)
             return 0;
@@ -64,31 +73,35 @@ static int supplied_industry(void *city, u32 mask, const Industry *i) {
     }
     return *stock(city, i->result) >= tons * 256;
 }
+static int can_supply_line(void *city, u32 mask, const Industry *i, int essential) {
+    if (!(mask & BIT(i->gate)))
+        return 0;
+    if (!masonry_ready(city, masonry(i->id)))
+        return 0;
+    /* Reserve iron for tools when the smith is running short. */
+    if (i->id == 1051 && (mask & BIT(4)) && *stock(city, TOOLS) < 12 * 256 &&
+        *stock(city, IRON) < 8 * 256)
+        return 0;
+    if (i->id == 1008 && *stock(city, SPICES) >= 2 * 256)
+        return 0;
+    if (essential && (i->id == 1045 || i->id == 1046 || i->id == 1047 ||
+                      i->id == 1014 || i->id == 1013 || i->id == 1050 ||
+                      i->id == 1052 || i->id == 1053 || i->id == 1059))
+        return 0;
+    if (essential && (i->id == 1051 || i->id == 1049 || i->id == 1057 || i->id == 1058) &&
+        *stock(city, BRICKS) < (i->id == 1058 ? 8u : 4u) * 256)
+        return 0;
+    if (third_input(i->id) && *stock(city, third_input(i->id)) < 256)
+        return 0;
+    return *stock(city, i->raw) >= 256u * i->minimum &&
+           (!i->other || *stock(city, i->other) >= 256u * i->second);
+}
 static u32 choose_industry(void *city, u32 mask, u32 built, int essential) {
     for (u32 n = 0; n < INDUSTRIES; n++) {
         u32 j = (accounts(city)->next_workshop + n) % INDUSTRIES;
         const Industry *i = industries + j;
-        if ((built & BIT(j)) || !(mask & BIT(i->gate)) || supplied_industry(city, mask, i))
-            continue;
-        /* Reserve iron for tools when the smith is running short. */
-        if (i->id == 1051 && (mask & BIT(4)) && *stock(city, TOOLS) < 12 * 256 &&
-            *stock(city, IRON) < 8 * 256)
-            continue;
-        if (i->id == 1008 && *stock(city, SPICES) >= 2 * 256)
-            continue;
-        if (essential && (i->id == 1045 || i->id == 1046 || i->id == 1047 ||
-                          i->id == 1014 || i->id == 1013 || i->id == 1050 ||
-                          i->id == 1052 || i->id == 1053 || i->id == 1059))
-            continue;
-        if (essential && (i->id == 1051 || i->id == 1049 || i->id == 1057 || i->id == 1058) &&
-            *stock(city, BRICKS) < (i->id == 1058 ? 8u : 4u) * 256)
-            continue;
-        if (i->id == 1052 && (mask & BIT(4)) && !(mask & BIT(11)))
-            continue;
-        if (third_input(i->id) && *stock(city, third_input(i->id)) < 256)
-            continue;
-        if (*stock(city, i->raw) >= 256u * i->minimum &&
-            (!i->other || *stock(city, i->other) >= 256u * i->second))
+        if (!(built & BIT(j)) && !supplied_industry(city, mask, i) &&
+            can_supply_line(city, mask, i, essential))
             return i->id;
     }
     return 0;
@@ -119,8 +132,8 @@ static const Request relief[] = {{FISH, 6, 56},    {POTATO, 6, 50},     {SALT, 4
                                  {33, 4, 70},      {27, 4, 76},         {SMOKED_MEAT, 3, 106},
                                  {CARROTS, 4, 39}, {30, 3, 108}, {CUT_STONE, 6, 64}, {GLASS, 4, 78},
                                  {FURNITURE, 4, 130}, {SAND, 4, 18}, {CLAY, 4, 16},
-                                 {QUARRIED_STONE, 5, 20}, {SPIRITS, 4, 60}};
-enum { SPIRITS_BID = 24, REQUESTS = sizeof(relief) / sizeof(*relief) };
+                                 {QUARRIED_STONE, 5, 20}, {SPIRITS, 4, 60}, {PLANKS, 10, 28}};
+enum { SPIRITS_BID = 24, BOARD_BID = 25, REQUESTS = sizeof(relief) / sizeof(*relief) };
 static u32 shortage(void *city, u32 mask, u32 built) {
     if (basic_food(city) < staple_reserve(city))
         return *stock(city, FISH) <= *stock(city, POTATO) ? 1 : 2;
@@ -138,10 +151,10 @@ static u32 shortage(void *city, u32 mask, u32 built) {
         return 13;
     if ((mask & BIT(4)) && *stock(city, 27) < 256)
         return 14;
-    if ((mask & BIT(7)) && *stock(city, BARRELS) < 256 && !(built & has_industry(1049)) &&
+    if ((mask & BIT(6)) && *stock(city, BARRELS) < 256 && !(built & has_industry(1049)) &&
         ((built & (has_industry(1044) | has_industry(1042))) || *stock(city, GAME) >= 2048))
         return 11;
-    if ((mask & BIT(11)) && *stock(city, BOOKS) < 256 && !(built & has_industry(1053)))
+    if ((mask & BIT(8)) && *stock(city, BOOKS) < 256 && !(built & has_industry(1053)))
         return 12;
     if ((mask & BIT(4)) && *stock(city, CHEESE_WHEEL) + *stock(city, SMOKED_MEAT) +
         *stock(city, SALTED_FISH) < 256) {
@@ -175,7 +188,14 @@ static u32 relief_bid(void *city, u32 mask, u32 built) {
     a->turn++;
     for (u32 j = 0; j < sizeof(order); j++) {
         u32 index = a->candidate % sizeof(order), n = order[index];
-        u32 gate = n == 20 || n == 12 ? 11 : n >= 18 ? 7 : index >= 5 ? 6 : 4;
+        u32 gate = n == 20 ? 11 : n == 12 ? 8 : n >= 18 ? 7 : index >= 5 ? 6 : 4;
+        /* Spices and tobacco already satisfy the same need. Use the
+           second of those visits for timber shortages, preserving the
+           save-compatible 16-slot cursor and both food priorities. */
+        if (n == 7 && (mask & BIT(5)) && *stock(city, PLANKS) < 8 * 256) {
+            n = BOARD_BID;
+            gate = 5;
+        }
         u32 have = *stock(city, relief[n - 1].g);
         if (n == 16) have += *stock(city, ONIONS) + *stock(city, CABBAGE);
         if (n == 15) have += *stock(city, SALTED_FISH) + *stock(city, CHEESE_WHEEL);
@@ -183,7 +203,7 @@ static u32 relief_bid(void *city, u32 mask, u32 built) {
         if (n == 7) have += *stock(city, 30);
         /* A partial delivery can leave the church just short. Keep
            rotating the bid until the town has the full masonry bill. */
-        u32 minimum = n == 18 ? 4 : (n == 3 || n == 19) ? 2 : 1;
+        u32 minimum = n == BOARD_BID ? 8 : n == 18 || n == 10 ? 4 : (n == 3 || n == 19) ? 2 : 1;
         int needed = (mask & BIT(gate)) && have < minimum * 256;
         /* Accept a first delivery before a workshop exists. Otherwise
            both the importer and the builder wait for each other. */
@@ -344,6 +364,12 @@ static void construction_trade(void *city, u32 mask, int treasury) {
        The rotating shortage slot has already been allocated. */
     if (treasury >= 3500 && (mask & BIT(6)) && *stock(city, 30) + *stock(city, SPICES) < 256)
         post_quote(city, 0, (Request){SPICES, 4, 115});
+    if (treasury >= 4500 && (mask & BIT(4)) && accounts(city)->garden_attempts >= 2) {
+        if (*stock(city, SALT) < 2 * 256)
+            post_quote(city, 0, relief[2]);
+        if (*stock(city, CARROTS) + *stock(city, ONIONS) + *stock(city, CABBAGE) < 256)
+            post_quote(city, 0, relief[15]);
+    }
     plan_surplus(city);
 }
 
@@ -381,11 +407,22 @@ static u32 plantation(void *city, u32 mask, u32 excluded) {
         return 813;
     return 0;
 }
+/* Stock district redevelopment can clear a field crop before its first
+   delivery. Retry twice promptly, then leave funds and planning passes
+   for other farms until a later district review. */
+static int garden_due(void *city) {
+    Accounts *book = accounts(city);
+    if (*stock(city, CARROTS) || *stock(city, ONIONS) || *stock(city, CABBAGE))
+        book->garden_attempts = 0;
+    return book->garden_attempts < 2 || (book->district & 15) == 0;
+}
 static u32 next_farm(void *city, u32 mask, u32 farms, u32 skip) {
     /* The original controller can clear new farms within seconds.
        Wait between supplementary orders even if the site disappears. */
     if (accounts(city)->garden_wait)
         return 0;
+    if (!garden_due(city))
+        skip |= farms_present(825);
     if ((mask & BIT(4)) && (mask & BIT(1)) && basic_food(city) >= 4 * 256 &&
         !((farms | skip) & farms_present(825)) &&
         *stock(city, CARROTS) + *stock(city, CABBAGE) + *stock(city, ONIONS) < 2 * 256)
@@ -445,70 +482,7 @@ static int farm_budget_full(void *city, u32 id) {
     u32 step = id == 1042 ? 300 : 100;
     return count >= base + residents / (step * 64);
 }
-static u32 plot_at(void *island, u32 x, u32 y) {
-    u32 dx = x - word(island, 8), dy = y - word(island, 10);
-    u32 width = word(island, 12);
-    if (dx >= width || dy >= word(island, 14))
-        return 0;
-    return word(ptr(island, 16), 8 * (dx + width * dy));
-}
-static int road(void *island, u32 x, u32 y) {
-    u32 id = plot_at(island, x, y);
-    return id >= 2500 && id <= 2535;
-}
-/* A street beside a workshop can be a dead end. Follow only nearby
-   road tiles to an inland market before committing tools. Coastal
-   warehouses alone left both workshop bins full in live games. Each
-   tile enters the queue once. Human placements skip this search. */
-static int cart_path(void *island, u32 x, u32 y, u32 width, u32 height, int nearby) {
-    enum { R = 9, W = R * 2 + 1, N = W * W };
-    static const int step[] = {-1, 1, -W, W};
-    u16 queue[N];
-    u32 seen[(N + 31) / 32] = {0};
-    u32 head = 0, tail = 0;
-    u32 mid_x = width / 2, mid_y = height / 2;
-    x += mid_x;
-    y += mid_y;
-    u32 edge[] = {mid_x + 1, width - mid_x, mid_y + 1, height - mid_y};
-    for (u32 j = 0; j < 4; j++) {
-        int centre = R * W + R + step[j] * (int)edge[j];
-        /* A four-tile edge has two middle road connections. */
-        int lanes = ((j < 2 ? height : width) & 1) ? 1 : 2;
-        for (int n = 0; n < lanes; ++n) {
-            int i = centre - n * (j < 2 ? W : 1);
-            if (road(island, x + i % W - R, y + i / W - R)) {
-                seen[i / 32] |= BIT(i % 32);
-                queue[tail++] = (u16)i;
-            }
-        }
-    }
-    /* Coops and smokehouses have small bins. A nine-step road left
-       a full coop untouched even though a cart could reach the hall.
-       Count road tiles along the path, including bends. */
-    u32 layer_end = tail, distance = 1;
-    while (head < tail) {
-        if (head == layer_end) {
-            if (nearby && distance >= 5)
-                break;
-            distance++;
-            layer_end = tail;
-        }
-        int at = queue[head++];
-        for (u32 j = 0; j < 4; j++) {
-            int i = at + step[j];
-            if (i < 0 || i >= N || (j < 2 && i / W != at / W) ||
-                (seen[i / 32] & BIT(i % 32)))
-                continue;
-            seen[i / 32] |= BIT(i % 32);
-            u32 id = plot_at(island, x + i % W - R, y + i / W - R);
-            if (id == 1301 || id == 1303 || id == 1305)
-                return 1;
-            if (id >= 2500 && id <= 2535)
-                queue[tail++] = (u16)i;
-        }
-    }
-    return 0;
-}
+#include "cart_paths.h"
 static int site_route(void *island, u32 x, u32 y, u32 id, Lot lot) {
     return cart_path(island, x, y, lot.width, lot.height, is_coop(id) || id == 1042);
 }
@@ -516,11 +490,13 @@ static int site_route(void *island, u32 x, u32 y, u32 id, Lot lot) {
    workshops while the toolsmith and tavern lack supplies. Require the
    actual materials and either a surplus or ample start-up funds. */
 static int defer_weapons(void *city, u32 id) {
-    if (id != 1006 && id != 1036 && id != 1037)
+    if (id != 1006 && id != 1010 && id != 1012 && id != 1036 && id != 1037)
         return 0;
     void *owner = rival_owner(city);
     if (!owner)
         return 0;
+    if ((id == 1010 || id == 1012) && !(city_unlock_mask(city) & BIT(11)))
+        return 1;
     if (*stock(city, TOOLS) < 12 * 256 || *stock(city, WOOD) < 10 * 256 ||
         (id == 1006 ? *stock(city, ROPE) < 2 * 256 : *stock(city, IRON) < 8 * 256) ||
         (id == 1037 && *stock(city, CHARCOAL) < 2 * 256))
@@ -529,29 +505,14 @@ static int defer_weapons(void *city, u32 id) {
     u32 sales = *(u32 *)((u8 *)city + 0x750) / 7;
     u32 upkeep = *(u32 *)((u8 *)city + 0x748) + *(u32 *)((u8 *)city + 0x74c);
     u32 cost = id == 1006 ? 30 : id == 1036 ? 35 : 40;
-    return treasury < 2000 || (treasury < 12000 && sales < upkeep + cost);
+    /* Keep an operating margin before adding discretionary weapons
+       workshops. A large starting treasury is not recurring income. */
+    return treasury < 2000 || sales < upkeep + cost;
 }
 /* Keep geology stable after a reload or conquest. The custom world
    generator varies island origins with the seed. Local five-tile cells
    give each band one clay and one stone area per three columns. */
 #include "prospect.h"
-typedef struct { u8 stone, glass, furniture; } Masonry;
-static Masonry masonry(u32 id) {
-    switch (id) {
-    case 1321: case 1325: return (Masonry){4, 2, 0};
-    case 1330: return (Masonry){16, 8, 4};
-    case 1347: case 1379: return (Masonry){8, 4, 4};
-    case 2221: return (Masonry){6, 0, 0};
-    case 2223: return (Masonry){12, 0, 0};
-    case 2230: return (Masonry){2, 0, 0};
-    default: return (Masonry){0};
-    }
-}
-static int masonry_ready(void *city, Masonry bill) {
-    return *stock(city, CUT_STONE) >= 256u * bill.stone &&
-           *stock(city, GLASS) >= 256u * bill.glass &&
-           *stock(city, FURNITURE) >= 256u * bill.furniture;
-}
 #ifdef _WIN32
 /* The original paid-construction path has already charged gold. This
    leaf tail-calls the helper with the caller's reserved home space. */
@@ -566,6 +527,8 @@ void pay_masonry(void *city, u32 id, u32 paid) {
         *sum = smaller(*sum + paid, 0xffffff);
     Masonry b = masonry(id);
     if (masonry_ready(city, b)) {
+        *stock(city, PLANKS) -= 256u * b.planks;
+        *stock(city, NAILS) -= 256u * b.nails;
         *stock(city, CUT_STONE) -= 256u * b.stone;
         *stock(city, GLASS) -= 256u * b.glass;
         *stock(city, FURNITURE) -= 256u * b.furniture;
@@ -594,9 +557,21 @@ static int defer_expansion(void *city, u32 id) {
     int cash = (int)call(owner, 0xc8, 0);
     u32 sales = *(u32 *)((u8 *)city + 0x750) / 7;
     u32 upkeep = *(u32 *)((u8 *)city + 0x748) + *(u32 *)((u8 *)city + 0x74c);
-    return sales < upkeep && (cash < 6000 || (cash < 12000 && *stock(city, BRICKS) < 20 * 256));
+    /* A new hall adds recurring costs even if the opening purse can
+       afford it. Keep the initial network and port upgrades available. */
+    return sales < upkeep && (count >= 8 || cash < 6000 ||
+                              (cash < 12000 && *stock(city, BRICKS) < 20 * 256));
+}
+/* Stock plans can propose the last shop for a given ware. Check the
+   owner's milestones before passing a covered market to placement. */
+static int market_unlocked(u32 id, u32 mask) {
+    static const u8 gates[] = {9, 17, 23}; /* 2F, 4A, 5A */
+    return id < 1322 || id > 1324 || (mask & BIT(gates[id - 1322]));
 }
 EXPORT iptr preview_site(void *city, Site *p, uptr flags, uptr extra) {
+    if (p->id >= 1322 && p->id <= 1324 && rival_owner(city) &&
+        !market_unlocked(p->id, city_unlock_mask(city)))
+        return 0;
     iptr valid = city_method(city, 0xa99d0)(city, (uptr)p, flags, extra);
     if (!valid || !deposit(city, p->id, p->x, p->y) ||
         (!(flags & BIT(25)) && !masonry_ready(city, masonry(p->id))) ||
@@ -604,7 +579,7 @@ EXPORT iptr preview_site(void *city, Site *p, uptr flags, uptr extra) {
         defer_expansion(city, p->id))
         return 0;
     if ((p->id == 1042 || p->id == 1019 || p->id == 1035 ||
-         is_coop(p->id) || (p->id >= 1048 && p->id <= 1059)) && rival_owner(city)) {
+         is_coop(p->id) || (p->id >= 1048 && p->id <= 1060)) && rival_owner(city)) {
         void *island = ptr(city, 0x20);
         if (!island || !ptr(island, 16) ||
             !site_route(island, p->x, p->y, p->id, lot_for(p->id, p->direction)))
@@ -618,8 +593,10 @@ static int valid_site(void *city, Site *p) {
     return check(city, (uptr)p, 0, 0) && p->id == id && check(city, (uptr)p, BIT(24), 0) &&
            p->id == id;
 }
-/* A potato farm has two independent harvests. The ordinary AI supplies
-   grass for table potatoes but often leaves no potato beds for spirits.
+#include "ai_district.h"
+#include "ai_economy.h"
+
+/* Both table potatoes and spirits depend on planted beds.
    Fill the inner ring first so the original planner sees the crop next
    to the farm. Use outer sites only to fill gaps in the inner ring. */
 static int plant_potatoes(void *city, u32 seat, u32 x, u32 y) {
@@ -652,6 +629,52 @@ static int plant_potatoes(void *city, u32 seat, u32 x, u32 y) {
     return orders != 0;
 }
 
+/* The native controller can leave paid, growing beds behind. Count
+   those as fields, never place a paid field over an existing crop. */
+static u32 existing_beds(void *island, u32 x, u32 y, u32 field, int ripe) {
+    u32 count = 0;
+    for (int dy = -2; dy <= 4; dy++)
+        for (int dx = -2; dx <= 4; dx++) {
+            u32 id = plot_at(island, x + dx, y + dy);
+            count += id == field + 1 || (!ripe && id == field);
+        }
+    return count;
+}
+/* The stock district planner does not recognise a Plus vegetable farm.
+   Keep the last working field crop while it is supplying this town.
+   A failed site, exhausted beds or a second farm can be redeveloped. */
+static int retain_farm(void *city, u32 x, u32 y) {
+    if (!rival_owner(city))
+        return 0;
+    void *island = ptr(city, 0x20);
+    if (!island || !ptr(island, 16))
+        return 0;
+    u32 id = plot_at(island, x, y);
+    if (id != 825 && id != 812 && id != 813 && id != 826)
+        return 0;
+    u32 field = id == 825 ? 760 : id == 812 ? 733 : id == 813 ? 737 : 764;
+    void **first = ptr(city, 0x2e0), **end = ptr(city, 0x2e8);
+    if (!first || !town_list(first, end, 8192))
+        return 0;
+    void *farm = 0;
+    for (; first != end; first++) {
+        if (!*first || ptr(*first, 0x18) != city || producer_id(*first) != id)
+            continue;
+        if (farm)
+            return 0;
+        farm = *first;
+    }
+    if (!farm || (((u8 *)farm)[0x10] & 0x30))
+        return 0;
+    u32 left = word(farm, 10), top = word(farm, 12);
+    return x - left < 3 && y - top < 3 && existing_beds(island, left, top, field, 0) >= 4 &&
+           cart_path(island, left, top, 3, 3, 0);
+}
+EXPORT iptr clear_site(void *city, uptr x, uptr y, uptr order) {
+    if ((order >> 32) == 0x50a1 && retain_farm(city, (u32)x, (u32)y))
+        return 0;
+    return city_method(city, 0xac490)(city, x, y, (u32)order);
+}
 static int fields(void *city, u32 id, u32 x, u32 y, u32 seat, int apply) {
     u32 field = 0, placed = 0;
     for (u32 j = 0; j < FARMS; j++)
@@ -660,6 +683,11 @@ static int fields(void *city, u32 id, u32 x, u32 y, u32 seat, int apply) {
     if (!field)
         return 1;
     void *island = ptr(city, 0x20);
+    if (id == 825) {
+        placed = existing_beds(island, x, y, field, 0);
+        if (placed >= (apply ? 16u : 8u))
+            return 1;
+    }
     for (int dy = -2; dy < 5; dy++)
         for (int dx = -2; dx < 5; dx++) {
             if (dx >= 0 && dx < 3 && dy >= 0 && dy < 3)
@@ -667,6 +695,8 @@ static int fields(void *city, u32 id, u32 x, u32 y, u32 seat, int apply) {
             u32 tx = x + dx, ty = y + dy;
             if (tx - word(island, 8) >= word(island, 12) ||
                 ty - word(island, 10) >= word(island, 14))
+                continue;
+            if (id == 825 && plot_at(island, tx, ty) - field < 4u)
                 continue;
             Site plot = {(u16)field, (u16)tx, (u16)ty, 0, 0};
             if (!valid_site(city, &plot))
@@ -686,16 +716,9 @@ static int try_industry(void *city, u32 id, u32 x, u32 y, u32 seat, u32 directio
         x + width >= (u32)word(island, 8) + word(island, 12) ||
         y + height >= (u32)word(island, 10) + word(island, 14))
         return 0;
-    int access = 0;
-    for (u32 xx = (width - 1) / 2; xx <= width / 2 && !access; ++xx)
-        access = road(island, x + xx, y - 1) || road(island, x + xx, y + height);
-    for (u32 yy = (height - 1) / 2; yy <= height / 2 && !access; ++yy)
-        access = road(island, x - 1, y + yy) || road(island, x + width, y + yy);
-    if (!access)
+    if (!frontage(island, (Plot){x, y, lot}))
         return 0;
-    if ((id == 805 || id == 1001 || id == 1008 || id == 812 || id == 813 ||
-         id == 1022 || id == 1023 || is_coop(id) ||
-         id == 825 || id == 826 || id == 827 || id == 811) &&
+    if ((id == 805 || farms_present(id) || (id >= 1001 && id <= 1060)) &&
         !site_route(island, x, y, id, lot))
         return 0;
     /* Validate twice like Frame. A preview may select an alternate
@@ -716,7 +739,9 @@ static int try_industry(void *city, u32 id, u32 x, u32 y, u32 seat, u32 directio
                         accounts(city)->hunt_wait = 4;
                         break;
                     }
-                    accounts(city)->garden_wait = id == 809 ? 8 : 4;
+                    if (id == 825 && accounts(city)->garden_attempts < 7)
+                        accounts(city)->garden_attempts++;
+                    accounts(city)->garden_wait = id == 809 ? 8 : id == 825 ? 5 : 4;
                     fields(city, id, x, y, seat, 1);
                     break;
                 }
@@ -726,56 +751,128 @@ static int try_industry(void *city, u32 id, u32 x, u32 y, u32 seat, u32 directio
 static int industry_site(void *city, u32 id, u32 x, u32 y, u32 seat) {
     if (try_industry(city, id, x, y, seat, 0))
         return 1;
+    if (id == 1019 || id == 1022 || id == 1008 || id == 827) {
+        for (u32 turn = 1; turn < 4; ++turn)
+            if (try_industry(city, id, x, y, seat, turn))
+                return 1;
+        return 0;
+    }
     Lot lot = lot_for(id, 0);
     return id >= 1048 && id <= 1058 && lot.width != lot.height && try_industry(city, id, x, y, seat, 1);
 }
-/* Stock plans can choose either food stand first. Match it with the
-   missing one before households exhaust their initial rations. */
+/* Try mature beds in all inland districts before paying for another
+   plantation. Use only a vacant building pad and its actual cart route. */
+static int reclaim_garden(void *city, u32 seat, void **halls, u32 count, u32 start) {
+    void *island = ptr(city, 0x20);
+    for (u32 j = 0; j < smaller(count, 16); j++) {
+        void *hub = halls[(start + j) % count];
+        if (!hub || ptr(hub, 0x18) != city)
+            continue;
+        u32 kind = producer_id(hub);
+        if (kind != 1301 && kind != 1303 && kind != 1305)
+            continue;
+        for (int dy = -8; dy <= 8; dy++)
+            for (int dx = -8; dx <= 8; dx++) {
+                int x = word(hub, 10) + dx, y = word(hub, 12) + dy;
+                Plot pad = {x, y, {3,3}};
+                if (free_plot(island, pad) && frontage(island, pad) &&
+                    existing_beds(island, x, y, 760, 1) >= 6 &&
+                    industry_site(city, 825, x, y, seat))
+                    return 1;
+            }
+    }
+    return 0;
+}
+/* A stock district may have only a cloth stand. Found the first
+   counter beside the homes, then complement it on the next planning turn. */
 static int market_shop(void *city, u32 seat, u32 missing) {
     void **first = ptr(city, 0x220), **end = ptr(city, 0x228);
-    if (!first || !town_list(first, end, 1024))
+    if (!town_list(first, end, 1024))
         return 0;
     void *anchor = 0;
+    u32 counters = 0;
     for (; first != end; first++) {
         void *shop = *first;
-        if (!shop || ptr(shop, 0x18) != city)
+        if (!shop || ptr(shop, 0x18) != city || !ptr(shop, 0x20))
             continue;
         u32 id = producer_id(shop);
         if (id == missing && missing)
             return 0;
-        if (!anchor && (id == MEAT_STAND || id == PRODUCE_STAND)) {
-            anchor = shop;
-            if (!missing)
-                missing = id == MEAT_STAND ? PRODUCE_STAND : MEAT_STAND;
+        if (id >= 1322 && id <= 1324 && (!missing || missing == DAIRY_STAND || missing == BAKER_STAND))
+            return 0;
+        if (id == MEAT_STAND || id == PRODUCE_STAND) {
+            counters |= BIT(id - MEAT_STAND);
+            if (!anchor)
+                anchor = shop;
         }
     }
-    if (!anchor)
-        return 0;
-    for (int r = 1; r <= 4; r++)
+    if (!missing) {
+        if (counters == 3)
+            return 0;
+        missing = counters & 1 ? PRODUCE_STAND : MEAT_STAND;
+    }
+    int x, y, radius;
+    if (anchor) {
+        x = word(anchor, 10);
+        y = word(anchor, 12);
+        radius = 4;
+    } else {
+        if (missing != MEAT_STAND)
+            return 0;
+        first = ptr(city, 0x2b0);
+        end = ptr(city, 0x2b8);
+        if (!town_list(first, end, 8192))
+            return 0;
+        int n = 0;
+        x = y = 0;
+        for (; first != end && n < 12; first++) {
+            if (!*first || ptr(*first, 0x18) != city)
+                continue;
+            x += word(*first, 10) + 2;
+            y += word(*first, 12) + 2;
+            n++;
+        }
+        if (!n)
+            return 0;
+        x /= n;
+        y /= n;
+        radius = 10;
+    }
+    for (int r = 0; r <= radius; r++)
         for (int dy = -r; dy <= r; dy++)
             for (int dx = -r; dx <= r; dx++)
                 if ((dx == -r || dx == r || dy == -r || dy == r) &&
-                    industry_site(city, missing, word(anchor, 10) + dx, word(anchor, 12) + dy,
-                                  seat))
+                    industry_site(city, missing, x + dx, y + dy, seat))
                     return 1;
     return 0;
 }
 static int complete_market(void *city, u32 seat) {
     return market_shop(city, seat, 0);
 }
-/* A second produce stand does not sell fish or game. Look at actual
-   household deliveries before adding a second animal counter. A town
-   must have food in stock to benefit from the extra shop. */
-static int serve_outskirts(void *city, u32 seat, u32 mask, int cash) {
+/* Buy at most one extra counter near a cluster of underserved homes.
+   A full warehouse alone is no evidence that households can buy there. */
+static int extend_market(void *city, u32 seat, u32 mask, int cash, u32 counter) {
     if (!(mask & BIT(2)) || cash < 1000 || *stock(city, WOOD) < 4 * 256 ||
-        *stock(city, TOOLS) < 2 * 256 || *stock(city, GAME) + *stock(city, FISH) < 6 * 256)
+        *stock(city, TOOLS) < 2 * 256)
+        return 0;
+    int produce = counter == PRODUCE_STAND;
+    if (produce) {
+        if (*stock(city, POTATO) < 8 * 256 || accounts(city)->current[1] ||
+            accounts(city)->previous[1])
+            return 0;
+    } else if (*stock(city, GAME) + *stock(city, FISH) < 6 * 256)
         return 0;
     void **first = ptr(city, 0x220), **end = ptr(city, 0x228);
     if (!first || !town_list(first, end, 1024))
         return 0;
     void *stand = 0;
     for (; first != end; first++) {
-        if (!*first || ptr(*first, 0x18) != city || producer_id(*first) != MEAT_STAND)
+        if (!*first || ptr(*first, 0x18) != city)
+            continue;
+        u32 id = producer_id(*first);
+        if (produce && id >= 1322 && id <= 1324)
+            return 0;
+        if (id != counter)
             continue;
         if (stand)
             return 0;
@@ -792,12 +889,12 @@ static int serve_outskirts(void *city, u32 seat, u32 mask, int cash) {
             continue;
         int cx = word(h, 10) + 2, cy = word(h, 12) + 2;
         int dx = cx - word(stand, 10), dy = cy - word(stand, 12);
-        if (dx * dx + dy * dy <= 10 * 10)
+        if (dx * dx + dy * dy <= (produce ? 16 : 100))
             continue;
         Diet d = measure(h, mask);
-        if (!d.target || (d.groups & PROTEIN))
+        if (!d.target || (produce ? (d.served & food_bit(POTATO)) : (d.groups & PROTEIN)))
             continue;
-        hungry += d.rating < 96;
+        hungry += d.rating < 96 || (produce && !balanced(d, next_tier(d)));
         x += cx;
         y += cy;
         count++;
@@ -812,10 +909,15 @@ static int serve_outskirts(void *city, u32 seat, u32 mask, int cash) {
                 if (dx != -r && dx != r && dy != -r && dy != r)
                     continue;
                 int sx = x + dx - word(stand, 10), sy = y + dy - word(stand, 12);
-                if (sx * sx + sy * sy >= 64 && industry_site(city, MEAT_STAND, x + dx, y + dy, seat))
+                if (sx * sx + sy * sy >= (produce ? 16 : 64) &&
+                    industry_site(city, counter, x + dx, y + dy, seat))
                     return 1;
             }
     return 0;
+}
+
+static int serve_outskirts(void *city, u32 seat, u32 mask, int cash) {
+    return extend_market(city, seat, mask, cash, MEAT_STAND);
 }
 
 /* The town services use the public building vector. Find one paid
@@ -834,10 +936,10 @@ static int pioneer_service(void *city, u32 seat, u32 mask) {
         tavern |= id == 1335;
         chapel |= id == 1320 || id == 1321;
         church |= id == 1321 || id == 1325;
-        school |= id == 1346 || id == 1347;
+        school |= id == 1346 || id == 1347 || id == 1379;
     }
     u32 site = !tavern ? 1335 : !chapel && !church && (mask & BIT(3)) ? 1320 : 0;
-    u32 width = 4, height = 3;
+
     /* Do not stall farms while saving for a school or church. Spend only
        after retaining timber, tools and the next trading reserve. */
     if (!site && (mask & BIT(5))) {
@@ -846,17 +948,17 @@ static int pioneer_service(void *city, u32 seat, u32 mask) {
             return 0;
         int cash = (int)call(owner, 0xc8, 0);
         if (!school && cash >= 2400 && *stock(city, BRICKS) >= 6 * 256 &&
-            *stock(city, TOOLS) >= 9 * 256 && *stock(city, WOOD) >= 16 * 256) {
+            *stock(city, TOOLS) >= 9 * 256 && *stock(city, WOOD) >= 12 * 256 &&
+            masonry_ready(city, masonry(1346))) {
             site = 1346;
-            height = 4;
+
         } else if (school && !church && (mask & BIT(9)) && cash >= 3000 &&
                    *stock(city, BRICKS) >= 20 * 256 && *stock(city, TOOLS) >= 13 * 256 &&
-                   *stock(city, WOOD) >= 23 * 256) {
+                   *stock(city, WOOD) >= 15 * 256) {
             if (!masonry_ready(city, masonry(1325)))
                 return 0;
             site = 1325;
-            width = 6;
-            height = 7;
+
         }
     }
     if (!site)
@@ -879,40 +981,37 @@ static int pioneer_service(void *city, u32 seat, u32 mask) {
         *stock(city, WOOD) < (tavern ? 10u : 9u) * 256)
         return 1;
     void *island = ptr(city, 0x20);
-    for (int r = 0; r <= (site == 1325 ? 14 : 10); r++)
-        for (int dy = -r; dy <= r; dy++)
-            for (int dx = -r; dx <= r; dx++) {
-                if (dx != -r && dx != r && dy != -r && dy != r)
-                    continue;
-                u32 x = sx / count + dx, y = sy / count + dy;
-                if (site == 1325) {
-                    x -= width / 2;
-                    y -= height / 2;
+    /* Prefer a street-facing entrance. If the centre is already built
+       up, also try rotated lots and both sides of the outer streets. */
+    for (int pass = 0; pass < 2; pass++)
+        for (int r = 0; r <= (site == 1325 ? 18 : 15); r++)
+            for (int dy = -r; dy <= r; dy++)
+                for (int dx = -r; dx <= r; dx++) {
+                    if (dx != -r && dx != r && dy != -r && dy != r)
+                        continue;
+                    for (int turn = 0; turn <= 1; turn++) {
+                        Lot size = civic_lot(site, turn);
+                        int x = (int)(sx / count) + 2 + dx - size.width / 2;
+                        int y = (int)(sy / count) + 2 + dy - size.height / 2;
+                        if (x <= word(island, 8) || y <= word(island, 10) ||
+                            x + size.width >= word(island, 8) + word(island, 12) ||
+                            y + size.height >= word(island, 10) + word(island, 14))
+                            continue;
+                        Plot lot = {x, y, size};
+                        if (!pass && (!frontage(island, lot) || !free_plot(island, lot)))
+                            continue;
+                        Site p = {site, (u16)x, (u16)y, (u16)turn, 0};
+                        if (valid_site(city, &p)) {
+                            ((Method)ptr(ptr(city, 0), 0x160))(city, (uptr)&p, seat, 0);
+                            return 1;
+                        }
+                    }
                 }
-                if (x <= word(island, 8) || y <= word(island, 10) ||
-                    x + width >= (u32)word(island, 8) + word(island, 12) ||
-                    y + height >= (u32)word(island, 10) + word(island, 14))
-                    continue;
-                Site p = {site, (u16)x, (u16)y, 0, 0};
-                if (valid_site(city, &p)) {
-                    ((Method)ptr(ptr(city, 0), 0x160))(city, (uptr)&p, seat, 0);
-                    return 1;
-                }
-            }
     return 0;
 }
 /* Fill gaps along existing streets in a supplied residential district.
    New taxpayers must have both food stands nearby. Never displace a
    field, a street or a building to fit a house. */
-static int vacant_home_plot(void *island, int x, int y) {
-    for (int dy = 0; dy < 4; dy++)
-        for (int dx = 0; dx < 4; dx++) {
-            u32 tile = plot_at(island, x + dx, y + dy);
-            if (tile != 1 && tile != 2 && !(tile >= 68 && tile <= 73))
-                return 0;
-        }
-    return 1;
-}
 static int housing(void *city, u32 seat, u32 limit) {
     void **first = ptr(city, 0x2b0), **end = ptr(city, 0x2b8);
     if (!first || !town_list(first, end, 8192))
@@ -943,6 +1042,10 @@ static int housing(void *city, u32 seat, u32 limit) {
     if (!animal || !produce)
         return 0;
     void *island = ptr(city, 0x20);
+    District plan = {0};
+    if (homes >= 6)
+        plan_services(&plan, city, (word(animal, 10) + word(produce, 10)) / 2,
+                      (word(animal, 12) + word(produce, 12)) / 2);
     for (int r = 3; r <= 15; r++)
         for (int dy = -r; dy <= r; dy++)
             for (int dx = -r; dx <= r; dx++) {
@@ -955,10 +1058,8 @@ static int housing(void *city, u32 seat, u32 limit) {
                     x + 4 >= word(island, 8) + word(island, 12) ||
                     y + 4 >= word(island, 10) + word(island, 14))
                     continue;
-                if (!road(island, x + 1, y - 1) && !road(island, x + 1, y + 4) &&
-                    !road(island, x - 1, y + 1) && !road(island, x + 4, y + 1))
-                    continue;
-                if (!vacant_home_plot(island, x, y))
+                Plot house = {x, y, {4, 4}};
+                if (!fits_plan(&plan, house) || !frontage(island, house) || !free_plot(island, house))
                     continue;
                 Site p = {501, (u16)x, (u16)y, 0, 0};
                 if (valid_site(city, &p)) {
@@ -1012,12 +1113,14 @@ static int taverns_dry(void *city) {
         void *job = *first;
         if (!job || ptr(job, 0x18) != city || producer_id(job) != 1335)
             continue;
-        if (tavern_stock(job, TAVERN))
+        if (tavern_stock(job, TAVERN) >= 64)
             return 0;
         found = 1;
     }
     return found;
 }
+
+#include "expedition.h"
 
 static void plan_agriculture(void *city) {
     void *owner = ptr(city, 0x28);
@@ -1035,6 +1138,10 @@ static void plan_agriculture(void *city) {
         accounts(city)->garden_wait--;
     if (accounts(city)->hunt_wait)
         accounts(city)->hunt_wait--;
+    SupplyPlan supply = {0};
+    survey_demand(city, &supply);
+    TownPlan budget;
+    start_plan(&budget, city, &supply);
     u32 built = 0, farms = 0, potatoes = 0, has_smith = 0, hunters = 0;
     /* A field purchase can change the building vectors. Remember map
        positions and finish scanning before sending any orders. */
@@ -1042,16 +1149,22 @@ static void plan_agriculture(void *city) {
     for (; sources != end; sources++)
         if (*sources && ptr(*sources, 0x18) == city) {
             u32 product = producer_id(*sources);
+            if (supply.residents >= 80)
+                survey_line(&budget, *sources, product);
             if (product == 809 && potatoes < 4) {
                 sites[potatoes][0] = word(*sources, 10);
                 sites[potatoes++][1] = word(*sources, 12);
             }
             has_smith |= product == 1019;
             hunters += product == 805;
+            if (product == 1060) {
+                supply.stills++;
+                supply.queued += word(*sources, 0x28);
+            }
             built |= has_industry(product);
             farms |= farms_present(product);
         }
-    int smoke = 0, smith = 0, essential = 0;
+    int smoke = 0, smith = 0, essential = 0, garden_checked = 0;
     u32 checked = 0, recovery = 0;
     int planned = 0;
     u32 mask = 0;
@@ -1071,25 +1184,56 @@ static void plan_agriculture(void *city) {
         if (!planned) {
             planned = 1;
             mask = unlock_mask(hub);
+            plan_needs(&budget, city, mask, &supply);
+            if (supply.residents >= 80)
+                schedule_lines(&budget, city);
+            if (!(mask & BIT(10)))
+                built |= has_industry(1052) | has_industry(1053);
             int treasury = (int)call(owner, 0xc8, 0);
+            if (mask & BIT(6)) {
+                if (!supply.residents && production_outpost(city) &&
+                    tropical_crop(ptr(city, 0x20)) && trade_port(city)) {
+                    if (treasury >= 1500)
+                        establish_outpost(city, seat, tropical_crop(ptr(city, 0x20)), farms, turn);
+                    return;
+                }
+                if (supply.residents >= 80)
+                    overseas(city, seat, treasury);
+            }
             recovery = recovery_site(city, mask, farms, built, treasury);
+            if (supply.residents >= 80 && (mask & BIT(4)) && treasury >= (int)budget.reserve + 900)
+                budget.priority = planned_workshop(&budget, city, mask, built, turn);
             if (((u8 *)city)[0x118]) {
                 u32 bid = treasury >= 1500 ? relief_bid(city, mask, built) : 0;
+                if (treasury >= (int)budget.reserve && supply.residents >= 80 && turn % 3 == 0)
+                    bid = forecast_bid(&budget, city, mask, bid);
                 /* Give dry taverns alternate passes even if potato farms
                    exist. Food emergencies still take precedence. */
                 if (treasury >= 1500 && bid != 1 && bid != 2 &&
                     (recovery == 809 || ((turn & 1) && taverns_dry(city))))
                     bid = SPIRITS_BID;
+                if (treasury < (int)budget.reserve && bid > 3 && bid != SPIRITS_BID)
+                    bid = 0;
                 import_order(city, bid);
                 if (mask & BIT(2))
                     construction_trade(city, mask, treasury);
             }
             if (*stock(city, 41) >= 256 && *stock(city, WOOD) >= 256 && complete_market(city, seat))
                 return;
+            if (treasury >= 1000 && repair_freight(city, seat, turn))
+                return;
+            if (kind == 1301 && treasury >= (int)budget.reserve + 500 &&
+                strengthen_hall(city, hub, seat, mask, treasury))
+                return;
+            if (turn % 3 == 1 && !recovery && pave_freight(&budget, city, seat, mask, treasury, turn))
+                return;
             /* Alternate with potato recovery and services. Keep the
                staple bid on the books while looking for a site. */
             if ((turn & 1) && lost_hunter(city, mask, hunters, treasury))
                 recovery = 805;
+            if (recovery != 805 && (turn & 3) == 2 &&
+                extend_market(city, seat, mask, treasury, PRODUCE_STAND))
+                return;
             if (recovery != 805 && serve_outskirts(city, seat, mask, treasury))
                 return;
             if (recovery != 805 && potatoes && *stock(city, SPIRITS) < 6 * 256 && treasury >= 500) {
@@ -1101,6 +1245,16 @@ static void plan_agriculture(void *city) {
                monopolize every pass or trigger continual rebuilding. */
             if (((turn & 1) && recovery != 805) || (recovery == 809 && accounts(city)->garden_wait))
                 recovery = 0;
+            if (!recovery && !(turn & 1) && expand_spirits(city, mask, potatoes, &supply, treasury))
+                recovery = 1060;
+            if (treasury >= 1000 && *stock(city, TOOLS) >= 256 && *stock(city, WOOD) >= 256) {
+                if ((*stock(city, FRESH_MILK) || *stock(city, FRESH_EGGS) || *stock(city, CHEESE_WHEEL)) &&
+                    (mask & BIT(3)) && market_shop(city, seat, DAIRY_STAND))
+                    return;
+                if ((*stock(city, BREAD) || *stock(city, PASTRIES)) &&
+                    (mask & BIT(4)) && market_shop(city, seat, BAKER_STAND))
+                    return;
+            }
             if (!recovery && pioneer_service(city, seat, mask))
                 return;
             /* Convert purchased iron into tools before spending the last
@@ -1115,7 +1269,7 @@ static void plan_agriculture(void *city) {
                 return;
             /* The first processed dish is needed for citizen promotion.
                Use surplus game before ordering more field crops. */
-            smoke = *stock(city, BARRELS) >= 256 && (mask & BIT(4)) && !(built & has_industry(1042)) &&
+            smoke = *stock(city, BARRELS) >= 256 && (mask & BIT(6)) && !(built & has_industry(1042)) &&
                     *stock(city, TOOLS) >= 3 * 256 && *stock(city, WOOD) >= 12 * 256 &&
                     *stock(city, GAME) >= 8 * 256 && treasury >= 1500;
             /* Add homes only where residents can shop. Keep
@@ -1131,10 +1285,11 @@ static void plan_agriculture(void *city) {
             if (!essential && !recovery && !smith && !smoke && (mask & BIT(1)) && basic_food(city) >= 12 * 256 &&
                 *stock(city, WOOD) >= 15 * 256 && *stock(city, 33) >= 2 * 256 &&
                 *stock(city, 27) >= 256 && *stock(city, TOOLS) >= 4 * 256 &&
-                treasury >= 2000 && housing(city, seat, limit))
+                treasury >= (int)budget.reserve + 500 && housing(city, seat, limit))
                 return;
             if (!essential && !recovery && !smith && !smoke) {
-                if (*stock(city, TOOLS) < 12 * 256 || *stock(city, WOOD) < 20 * 256)
+                if (treasury < (int)budget.reserve + 600 ||
+                    *stock(city, TOOLS) < 12 * 256 || *stock(city, WOOD) < 20 * 256)
                     return;
                 /* Keep a larger reserve for essential deliveries while
                    sales fall substantially short of existing expenses. */
@@ -1144,12 +1299,24 @@ static void plan_agriculture(void *city) {
                     return;
             }
         }
-        u32 workshop = recovery ? recovery : smith ? 1019 : smoke ? 1042 :
-                       essential ? choose_industry(city, mask, built, 1) : next_industry(city, mask, built);
+        u32 workshop = recovery ? recovery : smith ? 1019 : smoke ? 1042 : 0;
+        /* Alternate with the original rotating search. A missing site or
+           unavailable material must not starve other viable industries. */
+        if (!workshop && budget.priority && turn % 3 != 2)
+            workshop = budget.priority;
+        if (!workshop && essential)
+            workshop = priority_workshop(city, mask, built, turn / 2);
+        if (!workshop)
+            workshop = essential ? choose_industry(city, mask, built, 1) : next_industry(city, mask, built);
         if (!recovery && (workshop == 1001 || workshop == 1022 || workshop == 1023) &&
             (int)call(owner, 0xc8, 0) < 2000)
             workshop = 0;
         u32 farm = (recovery || smith || smoke) ? 0 : next_farm(city, mask, farms, 0);
+        if (farm == 825 && !garden_checked && accounts(city)->garden_attempts) {
+            garden_checked = 1;
+            if (reclaim_garden(city, seat, markets, count, start))
+                return;
+        }
         if (!farm && !workshop)
             return;
         u32 urgent = farm == 809 || farm == 825 || farm == 812 || farm == 813 ||
@@ -1173,13 +1340,19 @@ static void plan_agriculture(void *city) {
                 farm = next_farm(city, mask, farms, skip);
                 urgent = 0;
             }
-            int margin = essential ? 7 : 4;
-            for (int dy = -margin; dy <= margin + 2; dy++)
-                for (int dx = -margin; dx <= margin + 2; dx++)
-                    if (industry_site(city, id, word(hub, 10) + dx, word(hub, 12) + dy, seat)) {
-                        if (!farms_present(id))
-                            defer_workshop(city, id);
-                        return;
+            int margin = essential || recovery ? 8 : 6;
+            /* Search the closest streets first rather than the north
+               corner of every district. Keep the bounded hall rotation. */
+            for (int r = 0; r <= margin; r++)
+                for (int dy = -r; dy <= r; dy++)
+                    for (int dx = -r; dx <= r; dx++) {
+                        if (dx != -r && dx != r && dy != -r && dy != r)
+                            continue;
+                        if (industry_site(city, id, word(hub, 10) + dx, word(hub, 12) + dy, seat)) {
+                            if (!farms_present(id))
+                                defer_workshop(city, id);
+                            return;
+                        }
                     }
             if (!recovery && !smith && !smoke && !farms_present(id))
                 defer_workshop(city, id);

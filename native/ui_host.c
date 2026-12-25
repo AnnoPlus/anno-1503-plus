@@ -16,7 +16,7 @@ typedef struct {
     char label[64], tip[64];
 } View;
 static View views[96];
-static u16 fixture_job[0x3400 / 2];
+static u16 fixture_job[CITY_BYTES / 2];
 static u32 building, enabled, values[5], upgrades;
 static const char *names[64];
 static u32 resource(void *v, const char *key) {
@@ -105,6 +105,7 @@ static iptr record(void *o, u32 method, uptr a, uptr b, uptr c) {
 #define call record
 #include "ui_production.h"
 #include "residence.h"
+#include "construction_view.h"
 
 /* Exercise the same caption formatter that is used by the LAN selector. */
 static void **widgets(unsigned char *s) {
@@ -181,8 +182,8 @@ int main(void) {
                    is_coop(building) ? STRAW : r.in[1].good, r.in[2].good, r.out[0].good, r.out[1].good,
                    r.out[2].good);
             /* Creation initializes these static pictures before the first update. */
-            for (u32 j = CLOCK; j < PROGRESS; ++j)
-                views[start + j].texture = resource(NULL, "PLUS_HOURGLASS");
+            views[start + CLOCK_FRAME].texture = resource(NULL, "PLUS_CYCLE");
+            views[start + CLOCK].texture = resource(NULL, "PLUS_HOURGLASS");
             if (is_coop(building)) {
                 ((u8 *)fixture_job)[0x35] = 101;
                 views[8].width = 50;
@@ -199,15 +200,25 @@ int main(void) {
             }
             views[portrait].x = views[portrait].y = 0;
             views[portrait + 1].x = views[portrait + 1].y = 0;
+        } else if (kind == 'J') {
+            /* The original view supplies and formats these two labels. */
+            views[9].width = 145;
+            views[9].height = 20;
+            decimal(views[9].label, values[4]);
+            decimal(views[10].label, enabled);
+            bill_lines(NULL, fixture_job, building);
         } else if (kind == 'S') {
             if (building >= FOOD_COUNTERS)
                 return 2;
-            for (u32 j = 0; j < COUNTER_SIZE; j++) {
-                CounterCell cell = counter_cell(j);
+            for (u32 j = 0; j < offer_count(building); j++) {
+                CounterCell cell = counter_cell(building, j);
                 u32 good = menu[building][j].good;
                 u32 price = counter_quote(building, good);
-                if (!price || counter_receipt(1 - building, good, 256))
+                if (!price)
                     return 2;
+                for (u32 other=0; other<FOOD_COUNTERS; other++)
+                    if (other != building && counter_receipt(other, good, 256))
+                        return 2;
                 /* Two purchases of any sizes totalling one tonne must
                    yield exactly the number on this product's frame. */
                 for (u32 n = 0; n <= 256; n++)
@@ -220,21 +231,25 @@ int main(void) {
         } else if (kind == 'T') {
             show_tavern(NULL, 13);
         } else {
-            int hall = kind == 'M' || kind == 'L' || kind == 'I' || kind == 'A' || kind == 'F' || strchr("BCVQR",kind);
+            int hall = kind == 'M' || kind == 'L' || kind == 'I' || kind == 'A' || kind == 'F' || strchr("BCVQRNU",kind);
             u32 idx = (hall ? HALL_PART : HOME_PART) + 1;
             upgrade_row(NULL, fixture_job, hall);
             if (hall && kind != 'M') {
                 u32 panel[530] = {0};
                 Campaign *p=campaign(fixture_job);
                 p->coverage=94;p->aristocrats=154;p->minutes=22;p->rivals=2;p->missed=LIGHTS;
-                *port_cursor(panel) = kind == 'C' ? 253 : kind == 'V' ? 252 : kind == 'Q' ? 251 : kind == 'R' ? 250 : kind == 'B'  ? 254 : kind == 'A' ? 128 : (kind == 'I' ? 128 : 0) | TOOLS;
+                *port_cursor(panel) = kind == 'C' ? 253 : kind == 'V' ? 252 : kind == 'Q' ? 251 : kind == 'U' ? 248 : kind == 'N' ? 249 : kind == 'R' ? 250 : kind == 'B'  ? 254 : kind == 'A' ? 128 : (kind == 'I' ? 128 : 0) | TOOLS;
                 *stock(fixture_job, TOOLS) = 45 * 256;
                 *(u32 *)((u8 *)fixture_job + 0x768) = 100 * 256;
                 *(u32 *)((u8 *)fixture_job + 0x750) = 7035;
                 *(u32 *)((u8 *)fixture_job + 0x748) = 812;
                 *building_payments(fixture_job) = 15724;
                 *port_rules(fixture_job) = TOOLS | 15 << 7 | 17 << 12 | 31 << 17;
-                if (kind == 'F')
+                if (kind == 'U')
+                    shopping_row(panel, (Shopping){34, 2, 31, FISH, RECORDED});
+                else if (kind == 'N')
+                    district_row(panel, (DistrictCounts){21, 308, 288});
+                else if (kind == 'F')
                     fleet_reading(panel, 2, 32, 24);
                 else
                     port_draw(panel, fixture_job);

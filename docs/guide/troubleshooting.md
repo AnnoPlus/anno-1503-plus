@@ -2,7 +2,7 @@
 
 ## The warehouse is full but my houses are hungry
 
-Check the stand within walking distance of each house. A fish delivery needs **Meat, fish & dairy**. Potatoes and salt need **Produce & bakery**. Check the product switch and the stand’s pause button. A full warehouse only helps after a shopper brings food home.
+Check the stand within walking distance of each house. A fish delivery needs **Butcher & fishmonger**. Potatoes and salt need **Greengrocer**. Check the product switch and the stand’s pause button. A full warehouse only helps after a shopper brings food home.
 
 ## A farm has output but the warehouse is empty
 

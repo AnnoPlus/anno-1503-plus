@@ -84,6 +84,12 @@ def house_display(old, zig):
         0x140: ("food_tick", 0x80460),
         0x148: ("food_update", 0x80490),
     }
+    for slot, method, name in (
+        (0x128, 0x36670, "bill_create"),
+        (0xF0, 0x36210, "bill_layout"),
+        (0x140, 0x35E10, "bill_select"),
+    ):
+        hooks[0xA9120 + slot - home] = (name, method)
     hooks[0xC8] = ("house_mouse", 0x42D90)
     # The six-item market has its own layout and refresh callbacks. It
     # bypasses the production views even though it shares their job slot.
@@ -218,6 +224,9 @@ EXPORT iptr {symbol}(void *v, uptr a, uptr b, uptr c) {{
         require(len(code) == len(old), "Port price branch size")
         pos = pe.offset(site, len(code))
         result[pos : pos + len(code)] = code
+    # Four department tabs use a byte owned by this stand view only.
+    require(pe.read(0x20E4F, 5) == bytes.fromhex("b910080000"), "Stand allocation")
+    struct.pack_into("<I", result, pe.offset(0x20E50, 4), 0x818)
     # The market page selection belongs to this view, never to the town.
     require(pe.read(0x20EDA, 5) == bytes.fromhex("b908080000"), "Hall allocation")
     struct.pack_into("<I", result, pe.offset(0x20EDB, 4), 0x810)
@@ -254,6 +263,7 @@ def economy(world, zig):
         0x120: ("trade_set", 0xB50C0),
         0x128: ("trade_get", 0xB5000),
         0x148: ("preview_site", 0xA99D0),
+        0x170: ("clear_site", 0xAC490),
     }.items():
         hooks[0xFC678 + slot - home] = method
     hooks[0xF8428 + 0x150 - home] = ("workshop_available", 0x77460)
@@ -306,6 +316,7 @@ def economy(world, zig):
             "household_tick",
             "growth_tick",
             "home_receipt",
+            "retail_selection",
             "stand_available",
             "stand_sale",
             "can_set_port",
@@ -320,6 +331,8 @@ def economy(world, zig):
             "workshop_available",
             "workshop_reserve",
             "cart_good",
+            "cart_priority",
+            "cart_stops",
             "load_coop",
             "save_phase",
             "save_workshop",
@@ -348,7 +361,9 @@ def economy(world, zig):
             "cargo_receive",
             "cargo_send",
             "preview_site",
+            "clear_site",
             "masonry_payment",
+            "road_interval",
             "voyage_tick",
             "fleet_init",
             "fleet_read",
@@ -393,6 +408,28 @@ def economy(world, zig):
         data[offset : offset + size] = code.ljust(size, b"\x90")
 
     import cargo
+
+    # Double-click compares the first product on the selected definition
+    # and on each town candidate. Several Plus counters share a
+    # planner product. Supply display-only group keys at both reads.
+    for site in (0x96F55, 0x96FDC):
+        require(pe.read(site, 7) == bytes.fromhex("41ff9060010000"), "Retail selection")
+        replace(site, site + 7, branch(site, functions["retail_selection"], 0xE8))
+    require(pe.read(0x96FE6, 3) == bytes.fromhex("83f80e"), "Retail group bound")
+    replace(0x96FE6, 0x96FE9, bytes.fromhex("83f813"))
+    require(pe.read(0x973DA, 5) == bytes.fromhex("b818000000"), "Retail radius")
+
+    # Land movement has a native float time budget in XMM6. The frame
+    # already reserves the Win64 call area and saves XMM6/XMM7. Restore
+    # the zero-speed branch after converting the original unsigned delta.
+    require(
+        pe.read(0xAC46, 25).hex() == "0f2e795c660f6ef00f5bf6f30f593553510f000f8429010000"
+        and pe.read(0xFFDAC, 4) == struct.pack("<f", .2),
+        "Unknown land movement",
+    )
+    replace(0xAC46, 0xAC5F, bytes.fromhex("89c2")
+            + branch(0xAC48, functions["road_interval"], 0xE8)
+            + bytes.fromhex("0f28f0 0f2e7b5c 0f84") + struct.pack("<i", 0xAD88 - 0xAC5A))
 
     # SCHIFF padding, the once-per-volley target check and each native 5% repair.
     for site, old, name, stop in (
@@ -457,8 +494,16 @@ def economy(world, zig):
         pe.read(0xA6F29, 10) == bytes.fromhex("48b8" + "01" * 8),
         "Unexpected stand constructor",
     )
-    replace(0xA6F31, 0xA6F33, bytes(2))
+    require(pe.read(0xA6F33, 4) == bytes.fromhex("66894628"), "Stand switch initialization")
+    # The stock AX write initializes only two flags. Store all eight
+    # bytes so newly allocated stands never inherit a previous off-mask.
+    replace(0xA6F31, 0xA6F34, bytes.fromhex("000048"))
     cargo.transfers(pe, replace, branch, functions)
+    # Register road-facing endpoints for this one search only. The stock
+    # virtual method still supplies worker entrances for all other journeys.
+    require(pe.read(0x90580, 21).hex() == "488b0b4d8bce4533c0498bd5488b01ff90f8010000",
+            "Unknown freight endpoint registration")
+    replace(0x9058F, 0x90595, branch(0x9058F, functions["cart_stops"], 0xE8))
     # The first scan builds a list of producers with a tonne ready.
     # It must resolve the same good as the later path scoring callback.
     require(
@@ -482,6 +527,27 @@ def economy(world, zig):
     code += branch(0x8FF3E + len(code), functions["cart_good"], 0xE8)
     code += bytes.fromhex("8be88bd0488bce488b06ff9000010000")
     replace(0x8FF3E, 0x8FF6C, code)
+    # Both output slots use the extended stock reader. Preserve the native
+    # quantity guards and hand the winning source to the usual cart order.
+    require(pe.read(0x90035, 35) == bytes.fromhex(
+        "488b06483bc30f85bd020000488d146d000000004803d58b849678040000e9d2000000"
+    ), "Unknown secondary cart reader")
+    replace(0x90035, 0x90053, bytes.fromhex("8bd5488bce488b06ff9000010000"))
+    for site, end, original, save in (
+        (0x8FF75, 0x8FFB7,
+         "8d45f783f8100f86d70000008d45ff83f8070f86cb000000498b068bd5498bceff9050010000"
+         "498b17498bcf8bd889442470ff92880100008bc88bc3c1e00799f7f9", "89442470"),
+        (0x90133, 0x90171,
+         "8d45f783f8100f86a00000008d45ff83f8070f8694000000498b068bd5498bceff9050010000"
+         "498b17498bcf8bf0ff92880100008bc88bc6c1e00799f7f9", "8bf0"),
+    ):
+        require(pe.read(site, end - site) == bytes.fromhex(original), "Unknown cart priority")
+        # Save town stock, query the producer's unreserved quantity, then
+        # call cart_priority(definition, good, stock, quantity).
+        code = bytes.fromhex("89442470498b068bd5498bceff9050010000448b442470" + save
+                             + "4189c1498bcf8bd5")
+        code += branch(site + len(code), functions["cart_priority"], 0xE8)
+        replace(site, end, code)
     require(
         pe.read(0x77BF8, 5) == bytes.fromhex("0fb7442432"), "Unknown workshop reader"
     )
@@ -539,7 +605,7 @@ def economy(world, zig):
         require(
             pe.read(site, 5) == struct.pack("<BI", opcode, 0x3260), "City size changed"
         )
-        replace(site, site + 5, struct.pack("<BI", opcode, 0x33A0))
+        replace(site, site + 5, struct.pack("<BI", opcode, 0xF3B0))
     for site, code, name in [
         (0xB894E, "33f648897760", "city_init"),
         (0xB70BF, "48894c2450", "save_local"),
@@ -573,7 +639,18 @@ def economy(world, zig):
     ) + bytes.fromhex("89c7")
     tick += branch(0x88641 + len(tick), 0x886C7)
     replace(0x88641, 0x886C7, tick)
-    replace(0xAD3EB, 0xAD3F0, branch(0xAD3EB, functions["city_tick"], 0xE8))
+    require(
+        pe.read(0xAD3DF, 14) == bytes.fromhex("4533db4c8d0c6d040000004c8bc0")
+        and pe.read(0xAD653, 7) == bytes.fromhex("488b7b284103c2"),
+        "Unexpected city tick loop",
+    )
+    city_code = (
+        bytes.fromhex("4889d9 4889c2 4189e8 4189f9")
+        + branch(0xAD3EB, functions["city_tick"], 0xE8)
+        + bytes.fromhex("488b7b28")
+        + branch(0xAD3F4, 0xAD65A)
+    )
+    replace(0xAD3DF, 0xAD65A, city_code)
     # The constructor clears the 16 need words, leaving four padding bytes.
     # Initialize those too, without growing the 0x78-byte object.
     replace(0xA69E2, 0xA69F4, bytes.fromhex("33c0 0f57c0 0f114654 0f114664 894674"))
@@ -628,11 +705,37 @@ def planner(name, data):
         require(block.count(key) == 1, "Unknown AI continuation")
         at = block.index(key)
         struct.pack_into("<i", block, at, dest - pe.image_size - at - 4)
+    # Guard both consumer-table writes against non-26..40 goods (game, bread, beef, Plus cargo).
+    block.extend(bytes(-len(block) % 16))
+    guard_rva = pe.image_size + len(block)
+    block.extend(bytes.fromhex("83e81a 83f80e 7707 89bc83f0000000 c3"))
+    # Mark only the controller's single-site demolition requests. Keep
+    # the native fourth argument in R9D. Combat and player orders still
+    # call the same city method without this private upper-word tag.
+    clear = pe.image_size + len(block)
+    block.extend(bytes.fromhex("41baa1500000 49c1e220 458bc9 4d09d1 ffA070010000"))
     result = images.append_section(data, ".demand", block, 0x60000020)
+    requests = (
+        (0x1604C, 0x317BB, 0x46616, 0x4D31F, 0x4D9FF, 0x4F3EC, 0x4FAAD)
+        if classic else
+        (0x176EC, 0x32E5B, 0x49096, 0x4FDBF, 0x5049F, 0x51E8C, 0x5254D)
+    )
+    for request in requests:
+        require(pe.read(request, 6) == bytes.fromhex("ff9070010000"), "AI clearance changed")
+        off = pe.offset(request, 6)
+        result[off:off+6] = b"\xe8" + struct.pack("<i", clear - request - 5) + b"\x90"
     off = pe.offset(site, 10)
     result[off : off + 10] = (
         b"\xe9" + struct.pack("<i", pe.image_size - site - 5)
     ).ljust(10, b"\x90")
+    write_sites = (0x39F62, 0x39F9E) if classic else (0x3C952, 0x3C98E)
+    expected_write = bytes.fromhex("83c0e6 89bc83f0000000")
+    for wsite in write_sites:
+        require(pe.read(wsite, 10) == expected_write, f"AI goods write changed at {wsite:#x}")
+        woff = pe.offset(wsite, 10)
+        result[woff : woff + 10] = (
+            b"\xe8" + struct.pack("<i", guard_rva - wsite - 5)
+        ).ljust(10, b"\x90")
     return merchants.trade(bytes(result), classic)
 
 
@@ -674,7 +777,8 @@ def prepare(game, zig, stage, frame_builder):
     change("AnnoGame.dll", farms.goods_table)
     change("AnnoWelt.dll", lambda data: economy(data, zig))
     change("View.dll", lambda data: farms.view(house_display(data, zig)))
-    change("AnnoFrame.dll", lambda data: fertility.frame(frame_builder(data)))
+    status = compile_native((HERE / "material_bar.c").read_text(), zig)
+    change("AnnoFrame.dll", lambda data: fertility.frame(frame_builder(data), status))
     for name in ("CompLogic.dll", "CompLogicClassic.dll"):
         change(name, lambda data: planner(name, data))
     change("Data/BGruppen.dat", lambda data: farms.prices(staples.groups(data)))

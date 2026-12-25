@@ -1,7 +1,7 @@
 #pragma once
 /* Readouts use native images and labels. Sale clicks go through the
    stand command, never the warehouse order handlers. */
-enum { HALL_STATS = 15, STATS_IMAGES = 8, STATS_PARTS = 14 };
+enum { HALL_STATS = 25, STATS_IMAGES = 8, STATS_PARTS = 14 };
 static void append_readings(void *v, u32 start, u32 pictures, u32 count) {
     if (widget(v, start) || !widget(v, start - 1))
         return;
@@ -30,6 +30,8 @@ static void reading(void *v, u32 slot, int x, int y, int size, u32 texture, cons
     place(v, slot, x, y);
 }
 #include "food_stands.h"
+#include "advancement.h"
+#include "shopping.h"
 enum {
     COUNTER_ICONS = 16,
     COUNTER_FRAMES = COUNTER_ICONS + COUNTER_SIZE,
@@ -46,6 +48,10 @@ static u32 offer_icon(void *v, u32 g, int closed) {
     return resource(v, closed ? "WARENICONS_BEDARF_GREY" : "WARENICONS_BEDARF") +
            (g >= FRESH_MILK ? 15 + g - FRESH_MILK : g - 26);
 }
+static u8 *market_page(void *v) { return (u8 *)v + 0x810; }
+static u32 counter_page(void *v, u32 kind) {
+    return kind < FOOD_COUNTERS ? kind : *market_page(v) % FOOD_COUNTERS;
+}
 static void stand_food(void *v, void *job) {
     if (!job || !widget(v, COUNTER_END - 1))
         return;
@@ -56,13 +62,13 @@ static void stand_food(void *v, void *job) {
         Value hint;
         clear(&hint, sizeof(hint));
         *(u32 *)&hint = state;
-        hint.value = (uptr)(kind < FOOD_COUNTERS ? ""
+        hint.value = (uptr)(kind < RETAIL_KINDS ? ""
                             : state              ? "Resume production"
                                                  : "Shut down production");
         call(widget(v, 13), 0xa0, 0x1c9, (uptr)&hint, 0);
     }
     void *layer = widget(v, 2);
-    if (kind >= FOOD_COUNTERS) {
+    if (kind >= RETAIL_KINDS) {
         for (u32 j = COUNTER_ICONS; j < COUNTER_END; j++)
             hide_part(v, j);
         number(layer, 0x190, 1);
@@ -74,7 +80,8 @@ static void stand_food(void *v, void *job) {
     }
     number(layer, 0x190, 0);
     call(layer, 0xa8, 245, 629, 0);
-    number(layer, 0x198, resource(v, "PLUS_COUNTER") + kind);
+    u32 page = counter_page(v, kind);
+    number(layer, 0x198, resource(v, "PLUS_COUNTER") + page);
     place(v, 2, 0, 55);
     for (u32 j = 3; j <= 9; j++)
         hide_part(v, j);
@@ -83,13 +90,29 @@ static void stand_food(void *v, void *job) {
     place(v, 12, 70, 614);
     place(v, 13, 190, 615);
     void *city = ptr(job, 0x18);
+    ProductOrders orders[STOCK_END];
+    clear(orders, sizeof(orders));
+    int ready = city && manual_home(job) && shopping_report(city, job, orders).state == RECORDED;
     u32 frame = resource(v, "MARKTSTAND_RAHMEN_1");
     for (u32 j = 0; j < COUNTER_SIZE; j++) {
-        CounterCell cell = counter_cell(j);
-        u32 g = menu[kind][j].good;
+        if (j >= offer_count(page)) {
+            hide_part(v, COUNTER_ICONS + j);
+            hide_part(v, COUNTER_FRAMES + j);
+            hide_part(v, COUNTER_AMOUNTS + j);
+            hide_part(v, COUNTER_PRICES + j);
+            continue;
+        }
+        CounterCell cell = counter_cell(page, j);
+        u32 g = menu[page][j].good;
         int x = cell.x, y = cell.y + 4;
-        reading(v, COUNTER_ICONS + j, x, y, 50, offer_icon(v, g, blocked_sales(job) & BIT(j)),
-                good_names[g]);
+        char tip[96];
+        char *end = append(tip, good_names[g]);
+        if (ready && g != SALT) {
+            end = decimal(append(end, "   Last min.   Filled "), orders[g].filled);
+            decimal(append(end, "   Short "), orders[g].shortfall);
+        }
+        reading(v, COUNTER_ICONS + j, x, y, 50, offer_icon(v, g, blocked_sales(job) & BIT(offer_slot(kind, page, j))),
+                tip);
         void *border = widget(v, COUNTER_FRAMES + j);
         call(border, 0xa8, 71, 34, 0);
         number(border, 0x198, frame);
@@ -100,6 +123,17 @@ static void stand_food(void *v, void *job) {
         label(v, COUNTER_AMOUNTS + j, x, y + 30, count >= 100 ? 36 : 22, buf);
         decimal(buf, counter_quote(kind, g));
         label(v, COUNTER_PRICES + j, x + 15, y + 58, 40, buf);
+    }
+    if (kind >= TOWN_MARKET) {
+        /* Four spare picture slots in the original panel. A raised
+           colour icon marks the active department. */
+        const u8 goods[] = {FISH, APPLES, CHEESE_WHEEL, BREAD};
+        for (u32 tab = 0; tab < FOOD_COUNTERS; ++tab)
+            reading(v, (tab < 2 ? COUNTER_ICONS : COUNTER_FRAMES) + 8 + (tab & 1),
+                    12 + 57 * tab, page == tab ? 530 : 538, 50,
+                    /* Native hover text erases a strip of the button when
+                       the category changes under the pointer. */
+                    offer_icon(v, goods[tab], tab != page), "");
     }
 }
 static void top_flows(void *v, u32 row, const u32 *values) {

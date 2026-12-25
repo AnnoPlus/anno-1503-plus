@@ -5,8 +5,10 @@
 #include <string.h>
 #include "economy.c"
 #include "household.h"
+#include "district.h"
+#include "prospect.h"
 
-static _Alignas(8) u8 house[0x78], needs[0x120], city[0x33A0], records[96 * 26];
+static _Alignas(8) u8 house[0x78], needs[0x120], city[CITY_BYTES], records[96 * 26];
 static void set16(u8 *p, u32 at, u16 value) { *(u16 *)(p + at) = value; }
 static void home(u32 tier) {
     memset(house, 0, sizeof(house));
@@ -383,30 +385,41 @@ STUB(one_slot) { return 1; }
 STUB(cargo_good) { return carried_good; }
 STUB(porter_amount) { return carried_amount; }
 #pragma GCC diagnostic pop
+static u32 food_counter(u32 good) {
+    u32 count = 0, page = 0;
+    for (u32 p = 0; p < FOOD_COUNTERS; ++p)
+        if (counter_quote(p, good)) {
+            ++count;
+            page = p;
+        }
+    assert(count == 1);
+    return page;
+}
 static void setup_market(u32 kind) {
     static Method methods[] = {[0x88 / 8] = product};
     static Stand def = {methods, {0, 0}, 0};
     *(void **)(market + 0x20) = &def;
     *(void **)(market + 0x18) = city;
-    def.goods[0] = MEAT_STAND + kind;
+    def.goods[0] = kind >= RETAIL_KINDS ? kind : (u16[]){1310,1311,1312,1319,1322,1323,1324}[kind];
+    market[0x2d] = 1;
     set16(market, 0x2e, 0);
 }
 /* Use a memory stream. No game or save file is needed to exercise the
    switch record, short reads and the exact sum of small purchases. */
 typedef struct {
     Method *methods;
-    u16 bits;
+    u32 bits;
     u32 available;
 } ShopRecord;
 static iptr shop_write(void *o, uptr data, uptr n, uptr used) {
     ShopRecord *stream = o;
-    assert(n == 2);
+    assert(n == 2 || n == 3);
     memcpy(&stream->bits, (void *)data, n);
     return *(u32 *)used = n;
 }
 static iptr shop_read(void *o, uptr data, uptr n, uptr used) {
     ShopRecord *stream = o;
-    assert(n == 2);
+    assert(n == 2 || n == 3);
     memcpy((void *)data, &stream->bits, stream->available);
     return *(u32 *)used = stream->available;
 }
@@ -420,6 +433,24 @@ static void retail_records(void) {
     Method table[52] = {[0x148 / 8] = get_slot, [0x190 / 8] = get_switch, [0x198 / 8] = pause_shop};
     *(Method **)market = table;
     ShopRecord stream = {methods, 0, 2};
+    for (u32 kind = TOWN_MARKET; kind < RETAIL_KINDS; kind++) {
+        setup_market(kind);
+        u32 used = 0, bits = 0;
+        stream.available = 3;
+        for (u32 j = 0; j < 20; ++j) {
+            assert(set_offer(market, SET_OFFER, j | 32));
+            bits |= BIT(j);
+            assert(blocked_sales(market) == bits);
+            assert(!listed(market, kind, market_offer(kind, j).good));
+            assert(write_counter(market, &stream, 0, (uptr)&used) && used == 3);
+            save_switches(market, 0);
+            assert(read_counter(market, &stream, 0, 3, &used) && used == 3);
+            assert(blocked_sales(market) == bits);
+        }
+        assert(!set_offer(market, SET_OFFER, 20));
+    }
+    stream.available = 2;
+    stream.bits = 0;
     for (u32 kind = 0; kind < FOOD_COUNTERS; kind++) {
         setup_market(kind);
         for (u32 mask = 0; mask < 2048; mask++) {
@@ -439,7 +470,7 @@ static void retail_records(void) {
         }
         setup_market(kind);
         blocked = 0;
-        for (u32 slot = 0; slot < COUNTER_SIZE; slot++) {
+        for (u32 slot = 0; slot < offer_count(kind); slot++) {
             home(4);
             set16(city, 0xe, 2000);
             u32 g = menu[kind][slot].good, coins = 0;
@@ -497,7 +528,7 @@ static void prepared_rations(void) {
         home(recipes[j].tier);
         *(Method **)city = table;
         u32 g = recipes[j].ingredient, chosen = 0;
-        setup_market(counter_quote(ANIMAL_COUNTER, g) ? ANIMAL_COUNTER : PRODUCE_COUNTER);
+        setup_market(food_counter(g));
         *stock(city, g) = reserve(g) + 1024;
         assert(choose(house, market, &chosen) == 128 && chosen == g);
         assert(order(house, g) == 208);
@@ -558,7 +589,7 @@ static void cooking(void) {
             u32 g = recipes[j].ingredient;
             *stock(city, g) = reserve(g) + 10;
             assert(!life(history(house), j));
-            u32 kind = counter_quote(ANIMAL_COUNTER, g) ? ANIMAL_COUNTER : PRODUCE_COUNTER;
+            u32 kind = food_counter(g);
             setup_market(kind);
             blocked = 142;
             assert(!stand_available(market, g) && !stand_sale(market, g, 1, tier));
@@ -655,7 +686,7 @@ static void cheese_supply(void) {
     assert(*stock(city, SALT) == 512 && *stock(city, FRESH_MILK) == 512);
     *stock(city, FRESH_MILK) = *stock(city, SALT) = 0;
     *stock(city, CHEESE_WHEEL) = 1;
-    setup_market(ANIMAL_COUNTER);
+    setup_market(DAIRY_COUNTER);
     u32 good = 0;
     assert(choose(house, market, &good) >= 12 && good == CHEESE_WHEEL);
     assert(stand_sale(market, good, 1, 1) == 1);
@@ -783,6 +814,60 @@ static void workshop_minutes(void) {
                job[0x35] == start);
     }
 }
+/* Run complete three-input cycles through the native workshop callback.
+   Withhold each ingredient, then deliver exactly the missing load. */
+static iptr recipe_output(void *self, uptr a, uptr b, uptr c) {
+    (void)a;
+    return product(self, 1, b, c);
+}
+static iptr recipe_size(void *self, uptr a, uptr b, uptr c) {
+    (void)a;
+    (void)b;
+    (void)c;
+    return ((Stand *)self)->blocked;
+}
+static void workshop_interruptions(void) {
+    Method methods[] = {[0x88 / 8] = product, [0x198 / 8] = recipe_output, [0x1c8 / 8] = recipe_size};
+    static const struct {
+        u32 id, rate, size, third;
+        u16 cost[2];
+    } cases[] = {
+        {1014, 512, 10, BARRELS, {5, 10}},
+        {1042, 128, 4, BARRELS, {4, 1}},
+        {1044, 128, 4, BARRELS, {4, 1}},
+        {1053, 256, 8, 33, {16, 2}},
+        {1059, 256, 4, 33, {4, 1}},
+    };
+    for (u32 j = 0; j < sizeof(cases) / sizeof(*cases); j++) {
+        const u32 rate = cases[j].rate, batch = cases[j].size;
+        Stand def = {methods, {cases[j].id, rate}, batch};
+        assert(third_input(cases[j].id) == cases[j].third);
+        const u32 offsets[] = {0x2c, 0x2e, 0x36};
+        const u16 load[] = {rate * cases[j].cost[0] / batch, rate * cases[j].cost[1] / batch, rate / 4};
+        for (u32 missing = 0; missing < 3; missing++) {
+            _Alignas(8) u8 job[64] = {0};
+            *(void **)(job + 0x20) = &def;
+            /* The last step always charges all three ingredients, even
+               for recipes that round an earlier withdrawal down to zero. */
+            for (u32 k = 0; k < 3; ++k)
+                set16(job, offsets[k], load[k] - (k == missing));
+            for (u32 tick = 0; tick < 59; tick++)
+                workshop_batch(job, 2, cases[j].cost);
+            assert(job[0x35] == 59);
+            u8 stalled[sizeof job];
+            memcpy(stalled, job, sizeof job);
+            for (u32 tick = 0; tick < 60; tick++)
+                workshop_batch(job, 2, cases[j].cost);
+            assert(!memcmp(stalled, job, sizeof job));
+            set16(job, offsets[missing], word(job, offsets[missing]) + 1);
+            workshop_batch(job, 2, cases[j].cost);
+            assert(word(job, 0x28) == rate && !job[0x35]);
+            for (u32 k = 0; k < 3; ++k)
+                assert(!word(job, offsets[k]));
+        }
+    }
+}
+
 static void test_production_rates(void) {
     FlowRates r;
     char buf[24];
@@ -851,6 +936,22 @@ static void test_production_rates(void) {
     assert(r.in[0].rate == 1500 && r.in[1].rate == 1500);
     assert(production_rates(&r, 827, 512, 0, 10, 60, 0));
     assert(r.in[0].good == STRAW && r.in[0].rate == 500 && !r.out[1].good);
+    /* The shared clock is exact even when a tonne alone would need
+       half a second, or a changing feed bonus affects only one product. */
+    assert(production_rates(&r, 1060, 128, 0, 1, 2, 0));
+    assert(recipe_cycle(&r, 0) == 120);
+    assert(r.in[0].rate == 2 && r.out[0].rate == 1);
+    assert(production_rates(&r, 1014, 512, 0, 2, 1, 2));
+    assert(recipe_cycle(&r, 0) == 120);
+    assert(r.in[0].rate == 2 && r.in[1].rate == 4 && r.in[2].rate == 1 && r.out[0].rate == 4);
+    assert(production_rates(&r, 825, 256, 0, 0, 0, 0));
+    assert(recipe_cycle(&r, 0) == 240);
+    assert(r.out[0].rate == 4 && r.out[1].rate == 2 && r.out[2].rate == 1);
+    assert(production_rates(&r, 1216, 2048, 0, 0, 0, 0));
+    assert(recipe_cycle(&r, 0) == 15 && r.out[0].rate == 2);
+    assert(production_rates(&r, 820, 512, 0, 0, 0, 0));
+    assert(recipe_cycle(&r, 2) == 480);
+    assert(r.in[0].rate == 8 && r.in[1].rate == 8 && r.out[0].rate == 16 && r.out[1].rate == 5);
     assert(!production_rates(&r, 1041, 0, 0, 0, 0, 0));
     assert(!production_rates(&r, 65535, 1000, 0, 1, 0, 0));
     for (u32 i = 0; i < sizeof(bills) / sizeof(*bills); i++) {
@@ -956,12 +1057,14 @@ static void agriculture(void) {
 }
 static int placements, previews, site_blocked;
 static u32 expected_site = 1043;
+static int bent_test;
+static u32 ordered_x, ordered_y;
 static iptr preview_ai(void *o, uptr placement, uptr flags, uptr extra) {
     Site *p = (Site *)placement;
     assert(o == city && p->id == expected_site && !extra);
     assert(!flags || flags == BIT(24));
     previews++;
-    if (site_blocked || p->x != 8 || p->y != 8)
+    if (site_blocked || (!bent_test && (p->x != 8 || p->y != 8)))
         return 0;
     p->quality = 100;
     return 1;
@@ -969,6 +1072,8 @@ static iptr preview_ai(void *o, uptr placement, uptr flags, uptr extra) {
 static iptr build_ai(void *o, uptr placement, uptr seat, uptr flags) {
     Site *p = (Site *)placement;
     assert(o == city && p->id == expected_site && seat == 1 && !flags && p->quality == 100);
+    ordered_x = p->x;
+    ordered_y = p->y;
     placements++;
     return 1;
 }
@@ -982,8 +1087,275 @@ static iptr ai_profile(void *o, uptr a, uptr b, uptr c) {
     return (iptr)city;
 }
 static iptr gold_balance(void *, uptr, uptr, uptr);
+static int port_previews, port_purchases, refuse_port;
+static iptr test_beach(void *island, uptr p, uptr flags, uptr extra) {
+    Site *site = (Site *)p;
+    assert(site->id == 1302 && flags == BIT(25) && !extra);
+    site->quality = 0x30;
+    return site->x == 10 && site->y == 10 && !site->direction;
+}
+static iptr preview_port(void *ship, uptr p, uptr flags, uptr extra) {
+    ++port_previews;
+    return !refuse_port && test_beach(NULL, p, flags, extra);
+}
+static iptr buy_port(void *ship, uptr p, uptr seat, uptr extra) {
+    assert(((Site *)p)->id == 1302 && seat == 1 && !extra);
+    ++port_purchases;
+    return 1;
+}
+static iptr four_holds(void *spec, uptr a, uptr b, uptr c) { return 4; }
+static void landfall(void) {
+    Method ops[50] = {[0xe0/8] = test_beach, [0x118/8] = four_holds,
+                      [0x180/8] = preview_port, [0x188/8] = buy_port};
+    _Alignas(8) u8 ship[0x300] = {0}, island[0x150] = {0}, world[0x6e48] = {0};
+    u32 player[4] = {0};
+    uptr tiles[32*32] = {0};
+    *(Method **)ship = *(Method **)island = ops;
+    *(void **)(ship + 0x10) = ship;
+    *(void **)(ship + 0x20) = world;
+    *(void **)(ship + 0x270) = player;
+    *(void **)(world + 0x6648) = island;
+    *(u32 *)(world + 0x6e40) = 1;
+    set16(island, 12, 32);
+    set16(island, 14, 32);
+    *(void **)(island + 16) = tiles;
+    *(u32 *)(island + 0x134) = BIT(2);
+    for (int y = 11; y <= 13; y++)
+        for (int x = 15; x < 32; x++)
+            tiles[x + y*32] = 11;
+    *(float *)(ship + 0x280) = *(float *)(ship + 0x28) = 17.5f;
+    *(float *)(ship + 0x284) = *(float *)(ship + 0x30) = 12.5f;
+    for (u32 j = 0; j < 4; ++j) {
+        set16(ship, 0x152 + 24*j, expedition_load[3-j]*256);
+        ship[0x150 + 24*j] = expedition_goods[3-j];
+    }
+    check_landfall(ship); /* human */
+    player[2] = 1;
+    *(void **)(island + 104) = city;
+    check_landfall(ship); /* another town won the site */
+    *(void **)(island + 104) = NULL;
+    ship[0x150] = SALT;
+    check_landfall(ship);
+    ship[0x150] = PLANKS;
+    *(float *)(ship + 0x280) = 18.5f;
+    check_landfall(ship); /* nearby, but bound elsewhere */
+    *(float *)(ship + 0x280) = 17.5f;
+    assert(!port_previews && !port_purchases);
+    refuse_port = 1;
+    check_landfall(ship);
+    assert(port_previews == 1 && !port_purchases);
+    refuse_port = 0;
+    check_landfall(ship);
+    assert(port_previews == 2 && port_purchases == 1);
+}
+static int stops;
+static float stop_x, stop_y;
+static void capture_stop(void *search, float x, float y) {
+    (void)search;
+    stops++;
+    stop_x = x;
+    stop_y = y;
+}
+static iptr mill_enabled(void *job, uptr slot, uptr x, uptr y) {
+    assert(!slot && !x && !y);
+    return word(job, 0x30);
+}
+static iptr mill_output(void *job, uptr good, uptr x, uptr y) {
+    assert(good == PLANKS && !x && !y);
+    return word(job, 0x32);
+}
+static iptr mill_switch(void *job, uptr slot, uptr active, uptr x) {
+    assert(!slot && active <= 1 && !x && active != word(job, 0x30));
+    set16(job, 0x30, active);
+    return 0;
+}
+static void mill_schedule(void) {
+    home(0);
+    TownPlan budget = {0};
+    Method methods[52] = {[0x88/8] = product, [0x130/8] = mill_output,
+                          [0x190/8] = mill_enabled, [0x198/8] = mill_switch};
+    Stand def = {methods, {1048, 0}, 0};
+    _Alignas(8) u8 jobs[2][80] = {0};
+    void *line[] = {jobs[0], jobs[1]};
+    /* Match the relative addresses checked by the workshop switch. */
+    *(uptr *)city = (uptr)methods + (0xfc678 - 0xf6df8);
+    *(void ***)(city + 0x2e0) = line;
+    *(void ***)(city + 0x2e8) = line+2;
+    for (int j = 0; j < 2; j++) {
+        *(Method **)jobs[j] = methods;
+        *(void **)(jobs[j]+0x18) = city;
+        *(void **)(jobs[j]+0x20) = &def;
+        set16(jobs[j], 0x28, 2*256);
+        set16(jobs[j], 0x2a, j ? 256 : 0);
+        set16(jobs[j], 0x30, 1);
+        set16(jobs[j], 0x32, 256);
+        survey_line(&budget, jobs[j], 1048);
+    }
+    assert(budget.goods[PLANKS].made == 2*256 && budget.goods[WOOD].used == 3*256);
+    assert(budget.goods[PLANKS].waiting == 2*256 && !*stock(city, PLANKS));
+    *stock(city, PLANKS) = 15*256;
+    schedule_lines(&budget, city);
+    assert(word(jobs[0], 0x30) && !word(jobs[1], 0x30));
+    memset(&budget, 0, sizeof(budget));
+    for (int j = 0; j < 2; j++) {
+        set16(jobs[j], 0x28, 0);
+        survey_line(&budget, jobs[j], 1048);
+    }
+    assert(budget.goods[PLANKS].made == 256);
+    budget.goods[PLANKS].used = 3*256;
+    schedule_lines(&budget, city);
+    assert(word(jobs[0], 0x30) && word(jobs[1], 0x30));
+    assert(*stock(city, PLANKS) == 15*256);
+    home(0);
+}
+
+static void town_forecast(void) {
+    home(0);
+    TownPlan budget;
+    SupplyPlan supply = {.residents=160, .drink_rate=128};
+    *(u32 *)(city + 0x748) = 250;
+    *(u32 *)(city + 0x750) = 200*7;
+    accounts(city)->previous[0] = 512;
+    accounts(city)->current[0] = 256;
+    start_plan(&budget, city, &supply);
+    assert(budget.reserve == 2000 && budget.margin == 0);
+    assert(budget.goods[FISH].used == 351 && budget.goods[SPIRITS].used == 128);
+    FlowRates r;
+    assert(planned_rates(1048, &r));
+    count_line(&budget, 1048, &r, 50, 512);
+    assert(budget.goods[WOOD].used == 384 && budget.goods[PLANKS].made == 256);
+    assert(budget.goods[PLANKS].waiting == 512 && !*stock(city, PLANKS));
+    assert(!projected_gap(&budget, city, PLANKS));
+    assert(projected_gap(&budget, city, WOOD) == (16+15)*256);
+    assert(unit_cost(&budget, city, 1048) == 12);
+    assert(unit_cost(&budget, city, 1041) == 0); /* unknown operating bill */
+    assert(planned_rates(1042, &r));
+    count_line(&budget, 1042, &r, 100, 0);
+    assert(budget.goods[BARRELS].used == 32);
+    plan_needs(&budget, city, 0x1ff, &supply);
+    assert(budget.goods[IRON].keep >= 6*256 && budget.goods[CHARCOAL].keep >= 2*256);
+    assert(budget.goods[PAPER].keep >= 4*256 && budget.goods[BOOKS].keep >= 3*256);
+    assert(forecast_bid(&budget, city, 0x1ff, 1) == 1);
+    memset(&budget, 0, sizeof(budget));
+    budget.goods[PLANKS].keep = 8*256;
+    *stock(city, WOOD) = 48*256;
+    assert(planned_workshop(&budget, city, 0xff, 0, 0) == 1048);
+    assert(!planned_workshop(&budget, city, 0xff, has_industry(1048), 0));
+    assert(!planned_workshop(&budget, city, 0x1f, 0, 0));
+    assert(forecast_bid(&budget, city, 0xff, 0) == BOARD_BID);
+    assert(!forecast_bid(&budget, city, 0x1f, 0));
+    *stock(city, PLANKS) = 2*256;
+    budget.priority = 1048;
+    assert(!forecast_bid(&budget, city, 0xff, 0));
+    ((u8 *)city)[0x118] = 1;
+    *port_entry(city, 0, 0) = (Quote){8, PLANKS, 8*256};
+    assert(!planned_workshop(&budget, city, 0xff, 0, 0));
+    *stock(city, PLANKS) = 0;
+    assert(planned_workshop(&budget, city, 0xff, 0, 0) == 1048);
+    ((u8 *)city)[0x118] = 0;
+    budget.goods[PLANKS].waiting = 256;
+    assert(!forecast_bid(&budget, city, 0xff, 0));
+    assert(!planned_workshop(&budget, city, 0xff, 0, 0));
+    home(0);
+}
+
+static void freight_frontage(void) {
+    home(0);
+    Method methods[48] = {[0x88/8] = product, [0x148/8] = preview_ai, [0x160/8] = build_ai};
+    CartStop callbacks[32] = {[0xe8/8] = capture_stop};
+    CartStop *search = callbacks;
+    Stand mill = {methods, {1042, 0}, 0}, def = {methods, {1301, 0}, 0};
+    _Alignas(8) u8 island[32] = {0}, hub[64] = {0}, jobs[3][80] = {0};
+    void *line[] = {jobs[0], jobs[1], jobs[2]};
+    u64 tiles[16*16] = {0};
+    *(Method **)city = methods;
+    *(void **)(city + 0x20) = island;
+    *(void ***)(city + 0x2e0) = line;
+    *(void ***)(city + 0x2e8) = line+3;
+    *(void **)(island + 16) = tiles;
+    set16(island, 12, 16);
+    set16(island, 14, 16);
+    *(void **)(hub + 0x20) = &def;
+    set16(hub, 10, 8);
+    set16(hub, 12, 8);
+    for (int j = 0; j < 3; j++) {
+        *(void **)(jobs[j]+0x18) = city;
+        *(void **)(jobs[j]+0x20) = &mill;
+        set16(jobs[j], 10, 4+4*j);
+        set16(jobs[j], 12, 4);
+        set16(jobs[j], 0x28, 3*256);
+    }
+    tiles[3+7*16] = 2522;
+    cart_stops(jobs[0], 0, 0, &search);
+    assert(stops == 0 && missing_road(jobs[0], 1042));
+    tiles[4+7*16] = 2522;
+    cart_stops(jobs[0], 0, 0, &search);
+    assert(stops == 1 && stop_x == 4.5f && stop_y > 6.66f && stop_y < 7);
+    assert(missing_road(jobs[0], 1042));
+    jobs[0][16] = 0x20;
+    cart_stops(jobs[0], 0, 0, &search);
+    assert(stops == 1);
+    jobs[0][16] = 0;
+    for (int x = 5; x <= 12; ++x)
+        tiles[x+7*16] = 2522;
+    tiles[8+8*16] = 1301;
+    assert(!missing_road(jobs[0], 1042));
+    *stock(city, WOOD) = *stock(city, TOOLS) = *stock(city, PLANKS) = 15*256;
+    assert(!strengthen_hall(city, hub, 1, BIT(5), 5000));
+    *(u32 *)(city + 0x750) = 210;
+    assert(!strengthen_hall(city, hub, 1, 0, 5000));
+    assert(!strengthen_hall(city, hub, 1, BIT(5), 2000));
+    set16(jobs[1], 0x2a, 256);
+    assert(!strengthen_hall(city, hub, 1, BIT(5), 5000));
+    set16(jobs[1], 0x2a, 0);
+    tiles[7+7*16] = 0;
+    assert(!strengthen_hall(city, hub, 1, BIT(5), 5000));
+    tiles[7+7*16] = 2522;
+    expected_site = 1303;
+    placements = 0;
+    assert(strengthen_hall(city, hub, 1, BIT(5), 5000) && placements == 1);
+    /* A real bend, a bridge and a shared market approach. Repeated
+       paving advances backwards from the market after the order lands. */
+    TownPlan budget = {.reserve = 1500};
+    *stock(city, FISH) = 12*256;
+    *stock(city, BRICKS) = 24*256;
+    *(void ***)(city + 0x2e8) = line+1;
+    tiles[8+8*16] = 0;
+    tiles[11+8*16] = 1301;
+    tiles[11+7*16] = 2529;
+    expected_site = 2500;
+    bent_test = 1;
+    placements = 0;
+    assert(!pave_freight(&budget, city, 1, 0, 5000, 1));
+    assert(!pave_freight(&budget, city, 1, BIT(5), 2000, 1));
+    assert(pave_freight(&budget, city, 1, BIT(5), 5000, 1));
+    assert(placements == 1 && ordered_x == 10 && ordered_y == 7);
+    tiles[10+7*16] = 2502;
+    assert(pave_freight(&budget, city, 1, BIT(5), 5000, 1));
+    assert(placements == 2 && ordered_x == 9 && ordered_y == 7);
+    tiles[9+7*16] = 0;
+    assert(!pave_freight(&budget, city, 1, BIT(5), 5000, 1));
+    tiles[9+7*16] = 2522;
+    set16(jobs[0], 0x2a, 256);
+    assert(!pave_freight(&budget, city, 1, BIT(5), 5000, 1));
+    set16(jobs[0], 0x2a, 0);
+    *stock(city, SMOKED_MEAT) = 16*256;
+    assert(!pave_freight(&budget, city, 1, BIT(5), 5000, 1));
+    bent_test = 0;
+    expected_site = 1043;
+    placements = previews = 0;
+    home(0);
+}
+
 static void rivals(void) {
     void *pair[2] = {0};
+    home(0);
+    *(void ***)(city + 0x2b0) = pair;
+    *(void ***)(city + 0x2b8) = pair + 1;
+    assert(production_outpost(city));
+    pair[0] = house;
+    assert(!production_outpost(city));
+    pair[0] = NULL;
     assert(town_list(NULL, NULL, 2) && town_list(pair, pair + 2, 2));
     assert(!town_list(NULL, pair, 2) && !town_list(pair + 1, pair, 2));
     assert(!town_list(pair, pair + 2, 1));
@@ -998,23 +1370,73 @@ static void rivals(void) {
     for (u32 j = 0; j < INDUSTRIES; j++) {
         const Industry *i = industries + j;
         home(1);
-        *stock(city, i->raw) = i->minimum * 256;
+        Masonry b = masonry(i->id);
+        *stock(city, PLANKS) = 256 * b.planks;
+        *stock(city, NAILS) = 256 * b.nails;
+        *stock(city, CUT_STONE) = 256 * b.stone;
+        *stock(city, GLASS) = 256 * b.glass;
+        *stock(city, FURNITURE) = 256 * b.furniture;
+        *stock(city, i->raw) += i->minimum * 256;
         if (i->other)
-            *stock(city, i->other) = i->second * 256;
+            *stock(city, i->other) += i->second * 256;
+        u32 available = BIT(i->gate);
         if (third_input(i->id)) {
-            assert(next_industry(city, BIT(i->gate), 0) != i->id);
+            assert(next_industry(city, available, 0) != i->id);
             *stock(city, third_input(i->id)) = 256;
         }
         assert(!next_industry(city, 0, 0));
-        assert(next_industry(city, BIT(i->gate), 0) == i->id);
-        assert(next_industry(city, BIT(i->gate), has_industry(i->id)) != i->id);
+        assert(next_industry(city, available, 0) == i->id);
+        assert(next_industry(city, available, has_industry(i->id)) != i->id);
         *stock(city, i->result) = 512;
+        if (i->id == 1048) {
+            assert(next_industry(city, BIT(5), 0) == 1048);
+            *stock(city, PLANKS) = 12 * 256;
+        }
         if (i->id == 1057) {
             assert(next_industry(city, BIT(7), 0) == 1057);
             *stock(city, CUT_STONE) = 4 * 256;
         }
-        assert(next_industry(city, BIT(i->gate), 0) != i->id);
+        assert(next_industry(city, available, 0) != i->id);
     }
+    home(0);
+    /* The ship carries the entire construction bill. Keep town
+       reserves and avoid mixing other orders into the founding holds. */
+    _Alignas(8) u8 merchant[0x300] = {0};
+    for (u32 j = 0; j < 4; ++j) {
+        u32 good = expedition_goods[j];
+        *stock(city, good) = expedition_load[j]*256 + rival_floor(city, good);
+    }
+    assert(provision_status(city, merchant) == 1);
+    for (u32 j = 0; j < 4; ++j)
+        *stock(city, expedition_goods[j]) = rival_floor(city, expedition_goods[j]);
+    assert(provision_status(city, merchant) == 0);
+    *stock(city, PLANKS) += 256;
+    assert(provision_status(city, merchant) == 1);
+    for (u32 j = 0; j < 4; ++j) {
+        set16(merchant, 0x152 + 24*j, expedition_load[j]*256);
+        merchant[0x150 + 24*j] = expedition_goods[j];
+    }
+    assert(provision_status(city, merchant) == PROVISIONED);
+    merchant[0x150] = PLANKS;
+    set16(merchant, 0x152, 3*256);
+    set16(merchant, 0x152 + 24*3, 0);
+    assert(kit_slot(merchant, PLANKS) == 0 && kit_slot(merchant, WOOD) == 3);
+    assert(provision_status(city, merchant) == WAIT_FOR_STOCK);
+    merchant[0x150 + 24*3] = WOOD;
+    set16(merchant, 0x152 + 24*3, 23*256);
+    assert(provision_status(city, merchant) == PROVISIONED);
+    merchant[0x150 + 24*3] = SALT;
+    assert(provision_status(city, merchant) == -1);
+    assert(production_shift(city, 1048) == -1);
+    *stock(city, PLANKS) = 22*256;
+    assert(production_shift(city, 1048) == 0);
+    *stock(city, PLANKS) = 12*256;
+    assert(production_shift(city, 1048) == 1);
+    *stock(city, CLAY) = 20*256;
+    assert(production_shift(city, 1054) == 1);
+    *stock(city, SAND) = 12*256;
+    assert(production_shift(city, 1054) == 0);
+    assert(production_shift(city, 825) == -1);
     home(0);
     Method methods[48] = {[0x40 / 8] = ai_profile,
                           [0x98 / 8] = ai_gate,
@@ -1040,6 +1462,114 @@ static void rivals(void) {
     set16(hub, 12, 7);
     set16(island, 12, 16);
     set16(island, 14, 16);
+    memset(tiles, 0, sizeof(tiles));
+    int tx, ty;
+    tiles[12 + 7*16] = 11;
+    assert(!open_berth(island, 5, 5, &tx, &ty));
+    for (int y = 6; y <= 8; y++)
+        for (int x = 12; x < 16; x++)
+            tiles[x + y*16] = 11;
+    assert(open_berth(island, 5, 5, &tx, &ty) && tx == 12 && ty == 7);
+    /* Hold disjoint sites before placing additional homes. A stand
+       or road is never open ground, even at the edge of a footprint. */
+    District plan = {0};
+    for (int j = 0; j < 256; j++)
+        tiles[j] = j % 16 == 7 ? 2522 : 1;
+    plan_services(&plan, city, 7, 7);
+    assert(plan.count == 4);
+    for (u32 j = 0; j < plan.count; j++) {
+        Plot p = plan.lots[j];
+        District earlier = plan;
+        earlier.count = j;
+        assert(fits_plan(&earlier, p) && free_plot(island, p) && frontage(island, p));
+        assert(!fits_plan(&plan, (Plot){p.x, p.y, {4,4}}));
+    }
+    memset(tiles, 0, sizeof(tiles));
+    /* One missing road square is enough to strand a full still.
+       Use the same paid command as other sites, never alter the tile. */
+    tiles[8 + 16 * 8] = 1;
+    tiles[9 + 16 * 8] = 2522;
+    tiles[10 + 16 * 8] = 1301;
+    Plot still = {5, 7, {3,3}};
+    expected_site = 2520;
+    site_blocked = 1;
+    assert(!connect_cart(city, 1, still) && !placements);
+    site_blocked = 0;
+    assert(connect_cart(city, 1, still) && placements == 1 && tiles[8 + 16 * 8] == 1);
+    tiles[8 + 16 * 8] = 825;
+    assert(!connect_cart(city, 1, still));
+    tiles[8 + 16 * 8] = 2522;
+    assert(!connect_cart(city, 1, still));
+    memset(tiles, 0, sizeof(tiles));
+    /* North Wind island 23. The plantation and processor share a
+       coastal road. Reach the inland hall without replacing tobacco. */
+    bent_test = 1;
+    Plot plantation = {5, 8, {3,3}}, processor = {10, 11, {3,3}};
+    tiles[5 + 16*4] = 1301;
+    tiles[6 + 16*5] = tiles[7 + 16*5] = 736;
+    for (int x = 6; x <= 8; ++x)
+        tiles[x + 16*4] = 357;
+    tiles[8 + 16*5] = 357;
+    tiles[8 + 16*8] = 2528;
+    for (int y = 5; y <= 10; ++y)
+        tiles[9 + 16*y] = 2520;
+    tiles[10 + 16*10] = 2520;
+    for (int step = 0; step < 4; ++step) {
+        assert(connect_cart(city, 1, plantation));
+        assert(ordered_x == (step < 3 ? 6u+step : 8u));
+        assert(ordered_y == (step < 3 ? 4u : 5u));
+        tiles[ordered_x + 16*ordered_y] = 2520;
+    }
+    assert(cart_path(island, plantation.x, plantation.y, 3, 3, 0));
+    assert(cart_path(island, processor.x, processor.y, 3, 3, 0));
+    assert(!connect_cart(city, 1, processor));
+    memset(tiles, 0, sizeof(tiles));
+    /* An empty rotated sawmill, a bend and a crop blocking the
+       direct route. Only the road end can be purchased first. */
+    bent_test = 1;
+    Stand mill = {methods, {1048, 0}, 0};
+    _Alignas(8) u8 job[80] = {0};
+    *(void **)(job + 0x18) = city;
+    *(void **)(job + 0x20) = &mill;
+    job[16] = 1;
+    set16(job, 10, 5);
+    set16(job, 12, 5);
+    void *line[] = {job};
+    *(void ***)(city + 0x2e0) = line;
+    *(void ***)(city + 0x2e8) = line + 1;
+    tiles[8 + 16 * 7] = 1;
+    tiles[9 + 16 * 7] = 1;
+    tiles[10 + 16 * 7] = 760;
+    tiles[9 + 16 * 8] = 1;
+    tiles[9 + 16 * 9] = 2522;
+    tiles[9 + 16 * 10] = 1301;
+    assert(repair_freight(city, 1, 0) && ordered_x == 9 && ordered_y == 8);
+    tiles[9 + 16 * 8] = 2522;
+    assert(repair_freight(city, 1, 1) && ordered_x == 9 && ordered_y == 7);
+    tiles[9 + 16 * 7] = 2522;
+    assert(repair_freight(city, 1, 2) && ordered_x == 8 && ordered_y == 7);
+    tiles[8 + 16 * 7] = 2522;
+    assert(!repair_freight(city, 1, 3));
+    assert(!street_tile(2518) && street_tile(2529) && street_tile(2509));
+    assert(lot_for(1020, 1).width == 5 && lot_for(1021, 0).width == 8);
+    mill.goods[0] = 825;
+    tiles[5 + 16 * 5] = 825;
+    tiles[5 + 16 * 4] = tiles[6 + 16 * 4] = 760;
+    tiles[7 + 16 * 4] = tiles[8 + 16 * 4] = 761;
+    tiles[8 + 16 * 6] = 2522;
+    assert(!retain_farm(city, 5, 5));
+    player[2] = 1;
+    assert(retain_farm(city, 5, 5));
+    tiles[8 + 16 * 6] = 1;
+    assert(retain_farm(city, 5, 5)); /* the corner is also an entrance */
+    tiles[8 + 16 * 7] = 1;
+    assert(!retain_farm(city, 5, 5));
+    player[2] = 0;
+    *(void ***)(city + 0x2e0) = *(void ***)(city + 0x2e8) = NULL;
+    bent_test = 0;
+    memset(tiles, 0, sizeof(tiles));
+    expected_site = 1043;
+    placements = previews = 0;
     *stock(city, GRAIN) = *stock(city, 41) = *stock(city, WOOD) = 24 * 256;
     tiles[9 + 16 * 10] = 2522;
     for (u32 i = 0; i < 32; i++)
@@ -1155,10 +1685,17 @@ static void rivals(void) {
     tiles[8 + 7 * 16] = 2502;
     assert(cart_path(island, 9, 8, 1, 1, 1));
     assert(cart_path(island, 8, 8, 3, 3, 0));
-    /* Both centre lanes of a four-wide yard are valid. */
+    assert(!pickup_rank(TOOLS, 0, 255, 1024));
+    assert(!pickup_rank(TOOLS, 0, 256, 0));
+    assert(!pickup_rank(GRAIN, 512, 768, 1024));
+    assert(pickup_rank(CARROTS, 0, 512, 1024) > 0);
+    assert(pickup_rank(TOOLS, 0, 1024, 1024) == 128);
+    assert(pickup_rank(TOOLS, 0, 768, 1024) > pickup_rank(WOOD, 2048, 1024, 1024));
+    assert(pickup_rank(WOOD, 2048, 1024, 1024) < 128);
+    /* The first lane still works after removing the centre road. */
     assert(cart_path(island, 8, 8, 4, 3, 0));
     tiles[9 + 7 * 16] = 0;
-    assert(!cart_path(island, 8, 8, 4, 3, 0));
+    assert(cart_path(island, 8, 8, 4, 3, 0));
     tiles[9 + 7 * 16] = 2502;
     tiles[10 + 7 * 16] = 2502;
     assert(cart_path(island, 8, 8, 4, 3, 0));
@@ -1195,6 +1732,9 @@ static void rivals(void) {
     assert(!pioneer_service(city, 1, 1023));
     council[3] = 5000;
     expected_site = 1346;
+    *stock(city, PLANKS) = 4 * 256 - 1;
+    assert(!pioneer_service(city, 1, 1023));
+    *stock(city, PLANKS) += 1;
     assert(pioneer_service(city, 1, 1023) && placements == 7);
     *(void ***)(city + 0x258) = list + 3;
     assert(!pioneer_service(city, 1, 511));
@@ -1203,6 +1743,10 @@ static void rivals(void) {
     *stock(city, CUT_STONE) = 4 * 256;
     assert(!pioneer_service(city, 1, 1023));
     *stock(city, GLASS) = 2 * 256;
+    *stock(city, PLANKS) = 8 * 256;
+    *stock(city, NAILS) = 3 * 256 - 1;
+    assert(!pioneer_service(city, 1, 1023));
+    *stock(city, NAILS) += 1;
     assert(pioneer_service(city, 1, 1023) && placements == 8);
     *(void ***)(city + 0x258) = list + 4;
     assert(!pioneer_service(city, 1, 1023));
@@ -1223,11 +1767,18 @@ static void rivals(void) {
     for (unsigned id = 1040; id <= 1043; ++id) {
         Lot lot = lot_for(id, 0);
         tiles[11 + 16 * 11] = 1301;
-        assert(site_route(island, 7, 9-lot.height, id, lot));
+        assert(site_route(island, 9-lot.width, 9-lot.height, id, lot));
         tiles[11 + 16 * 11] = 2502;
-        assert(site_route(island, 7, 9-lot.height, id, lot) == (id == 1041));
+        assert(site_route(island, 9-lot.width, 9-lot.height, id, lot) == (id == 1041));
     }
-    const unsigned yards[] = {1043,1042,1048,1052,1054,1055,1056,1058};
+    for (unsigned d = 0; d < 4; ++d) {
+        Lot school = lot_for(1346, d), upgraded = lot_for(1347, d);
+        Lot university = lot_for(1379, d);
+        assert(school.width == 5 - (d & 1) && school.height == 4 + (d & 1));
+        assert(school.width == upgraded.width && school.height == upgraded.height);
+        assert(university.width == school.width + 1 && university.height == school.height + 1);
+    }
+    const unsigned yards[] = {801,807,825,1019,1020,1021,1043,1042,1048,1052,1054,1055,1056,1058};
     for (unsigned i = 0; i < sizeof(yards)/sizeof(*yards); ++i) {
         for (unsigned d = 0; d < 4; ++d) {
             unsigned id = yards[i];
@@ -1235,14 +1786,17 @@ static void rivals(void) {
             Lot next = lot_for(id, d+1);
             assert(lot.width == next.height && lot.height == next.width);
             for (int side = 0; side < 4; ++side) {
-                memset(tiles, 0, sizeof(tiles));
-                int x = side == 0 ? -1 : side == 1 ? lot.width : lot.width/2;
-                int y = side == 2 ? -1 : side == 3 ? lot.height : lot.height/2;
-                int road_tile = 5+x+16*(5+y);
-                tiles[road_tile] = 2502;
-                assert(!site_route(island, 5, 5, id, lot));
-                tiles[road_tile + (int[]){-1,1,-16,16}[side]] = 1301;
-                assert(site_route(island, 5, 5, id, lot));
+                int length = side < 2 ? lot.height : lot.width;
+                for (int lane = -1; lane <= length; ++lane) {
+                    memset(tiles, 0, sizeof(tiles));
+                    int x = side == 0 ? -1 : side == 1 ? lot.width : lane;
+                    int y = side == 2 ? -1 : side == 3 ? lot.height : lane;
+                    int road_tile = 5+x+16*(5+y);
+                    tiles[road_tile] = 2502;
+                    assert(!site_route(island, 5, 5, id, lot));
+                    tiles[road_tile + (int[]){-1,1,-16,16}[side]] = 1301;
+                    assert(site_route(island, 5, 5, id, lot) == (lane >= 0 && lane < length));
+                }
             }
         }
     }
@@ -1288,6 +1842,47 @@ static void rivals(void) {
     assert(!market_shop(city, 1, 1315) && placements == 10);
     setup_market(PRODUCE_COUNTER);
 
+    set16(market, 10, 0);
+    set16(market, 12, 0);
+    expected_site = PRODUCE_STAND;
+    *stock(city, POTATO) = 8 * 256;
+    accounts(city)->previous[1] = 256;
+    assert(!extend_market(city, 1, 7, 5000, PRODUCE_STAND));
+    accounts(city)->previous[1] = 0;
+    assert(extend_market(city, 1, 7, 5000, PRODUCE_STAND) && placements == 11);
+    shops[0] = market;
+    assert(!extend_market(city, 1, 7, 5000, PRODUCE_STAND));
+    shops[0] = meat;
+    set16(market, 10, 7);
+    set16(market, 12, 7);
+    placements = 10;
+
+    /* Empty districts must be able to acquire the first counter. */
+    for (u32 j = 0; j < 3; j++) {
+        u32 gate = (u32[]){9, 17, 23}[j];
+        assert(!market_unlocked(1322 + j, BIT(gate) - 1));
+        assert(market_unlocked(1322 + j, BIT(gate)));
+    }
+    void *first_shop = shops[0], *second_shop = shops[1];
+    shops[0] = shops[1] = NULL;
+    expected_site = MEAT_STAND;
+    site_blocked = 1;
+    assert(!complete_market(city, 1));
+    site_blocked = 0;
+    assert(complete_market(city, 1) && placements == 11);
+    shops[0] = meat;
+    expected_site = PRODUCE_STAND;
+    assert(complete_market(city, 1) && placements == 12);
+    shops[1] = market;
+    assert(!complete_market(city, 1));
+    setup_market(TOWN_MARKET);
+    shops[0] = NULL;
+    assert(!complete_market(city, 1));
+    assert(!market_shop(city, 1, DAIRY_STAND));
+    setup_market(PRODUCE_COUNTER);
+    shops[0] = first_shop;
+    shops[1] = second_shop;
+    placements = 10;
     /* Leave sites and upgrade commands alone when a human owns the town. */
     *(void **)(hub + 0x20) = &def;
     void *districts[] = {hub, hub, hub, NULL, hub, hub, hub, hub, hub, hub};
@@ -1312,6 +1907,8 @@ static void rivals(void) {
     assert(!defer_expansion(city, 1301));
     *(u32 *)(city + 0x750) = 0;
     council[3] = 12000;
+    assert(defer_expansion(city, 1301));
+    *(void ***)(city + 0x318) = districts + 7;
     assert(!defer_expansion(city, 1301));
     council[3] = 3900;
     assert(defer_expansion(city, 1301));
@@ -1376,6 +1973,20 @@ static void growing_food(void) {
     assert(farm_commands == 2 && field_commands == 16);
     assert(accounts(city)->garden_wait && !next_farm(city, BIT(1) | BIT(4), 0, 0));
     assert(!next_farm(city, BIT(0), 0, 0));
+    assert(accounts(city)->garden_attempts == 1);
+    accounts(city)->garden_attempts = 2;
+    accounts(city)->district = 3;
+    assert(!garden_due(city));
+    accounts(city)->district = 16;
+    assert(garden_due(city));
+    *stock(city, CARROTS) = 256;
+    assert(garden_due(city) && !accounts(city)->garden_attempts);
+    *stock(city, CARROTS) = 0;
+    tiles[4 + 16 * 5] = 760;
+    tiles[4 + 16 * 6] = 761;
+    tiles[4 + 16 * 7] = 762;
+    assert(existing_beds(island, 5, 5, 760, 0) == 2);
+    assert(existing_beds(island, 5, 5, 760, 1) == 1);
     accounts(city)->garden_wait = 0;
     assert(next_farm(city, BIT(0), 0, 0) == 809);
     assert(next_farm(city, BIT(1) | BIT(4), 0, 0) == 825);
@@ -1538,14 +2149,38 @@ static void rival_freight(void) {
     *(void ***)(city + 0x250) = list;
     *(void ***)(city + 0x258) = list + 1;
     assert(taverns_dry(city));
+    u32 old_wood = *stock(city, WOOD), old_tools = *stock(city, TOOLS), old_crop = *stock(city, POTATO);
+    *stock(city, POTATO) = 16 * 256;
+    *stock(city, WOOD) = 20 * 256;
+    *stock(city, TOOLS) = 12 * 256;
+    SupplyPlan plan = {.residents = 225, .stills = 1};
+    assert(still_target(&plan) == 2);
+    assert(expand_spirits(city, BIT(1), 2, &plan, 4000));
+    assert(!expand_spirits(city, 0, 2, &plan, 4000));
+    assert(!expand_spirits(city, BIT(1), 1, &plan, 4000));
+    assert(!expand_spirits(city, BIT(1), 2, &plan, 3999));
+    plan.queued = 256;
+    assert(!expand_spirits(city, BIT(1), 2, &plan, 4000));
+    plan.queued = 0;
+    plan.stills = 2;
+    assert(!expand_spirits(city, BIT(1), 3, &plan, 4000));
+    plan.drink_rate = 300;
+    assert(expand_spirits(city, BIT(1), 3, &plan, 4000));
+    *stock(city, POTATO) = 12 * 256 - 1;
+    assert(!expand_spirits(city, BIT(1), 3, &plan, 4000));
     for (u32 j = 0; j < 3; j++) {
-        *drink_bin(job, drinks[j]) = 1;
+        *drink_bin(job, drinks[j]) = 4;
+        assert(taverns_dry(city));
+        *drink_bin(job, drinks[j]) = 256;
         assert(!taverns_dry(city));
         *drink_bin(job, drinks[j]) = 0;
         *stock(city, drinks[j]) = 256;
         assert(!taverns_dry(city));
         *stock(city, drinks[j]) = 0;
     }
+    *stock(city, WOOD) = old_wood;
+    *stock(city, TOOLS) = old_tools;
+    *stock(city, POTATO) = old_crop;
     *(void **)(job + 0x18) = NULL;
     assert(!taverns_dry(city));
     *(void **)(job + 0x18) = city;
@@ -1586,6 +2221,9 @@ static void citizen_supply(void) {
     assert(!choose_industry(city, settled, except_pit, 1));
     *stock(city, QUARRIED_STONE) = 2 * 256;
     *stock(city, CUT_STONE) = 4 * 256 - 1;
+    assert(!choose_industry(city, settled, ~has_industry(1057), 1));
+    *stock(city, PLANKS) = 2 * 256;
+    *stock(city, NAILS) = 256;
     assert(choose_industry(city, settled, ~has_industry(1057), 1) == 1057);
     (*stock(city, CUT_STONE))++;
     assert(!choose_industry(city, settled, ~has_industry(1057), 1));
@@ -1633,6 +2271,15 @@ static void citizen_supply(void) {
     construction_trade(city, settled, 4000);
     assert(port_entry(city, 0, 1)->good == SPICES);
     assert(!port_entry(city, 0, 2)->good);
+    accounts(city)->garden_attempts = 2;
+    *stock(city, SALT) = *stock(city, CARROTS) = 0;
+    *stock(city, CABBAGE) = *stock(city, ONIONS) = 0;
+    construction_trade(city, settled, 4499);
+    assert(!port_entry(city, 0, 2)->good);
+    construction_trade(city, settled, 4500);
+    assert(port_entry(city, 0, 2)->good == SALT);
+    assert(port_entry(city, 0, 3)->good == CARROTS);
+    assert(!*stock(city, CARROTS) && !*stock(city, SALT));
     assert(*stock(city, SPICES) == 0 && *stock(city, BRICKS) == 14 * 256);
     accounts(city)->previous[0] = 256;
     for (u32 id = 1042; id <= 1046; id += 2) {
@@ -1698,6 +2345,7 @@ static void shortages(void) {
     u32 targets = 0;
     for (u32 j = 0; j < 48; j++)
         targets |= BIT(relief_bid(city, 0xffff, 0));
+    assert(targets & BIT(BOARD_BID));
     assert((targets & (BIT(18) | BIT(19) | BIT(20))) == (BIT(18) | BIT(19) | BIT(20)));
     assert((targets & (BIT(21) | BIT(22) | BIT(23))) == (BIT(21) | BIT(22) | BIT(23)));
     for (u32 full = 0; full <= 1; full++) {
@@ -1783,6 +2431,8 @@ static void shortages(void) {
     mayor[3] = 12000;
     assert(defer_weapons(city, 1037));
     *stock(city, CHARCOAL) = 2 * 256;
+    assert(defer_weapons(city, 1037));
+    *(u32 *)(city + 0x750) = 240 * 7;
     assert(!defer_weapons(city, 1037));
     mayor[3] = 950;
     assert(defer_weapons(city, 1006));
@@ -1956,7 +2606,7 @@ static void industrial_upgrades(void) {
     assert(shortage(city, mask, 0) == 17);
     *stock(city, SPICES) = 256;
     assert(!shortage(city, mask, 0));
-    assert(shortage(city, mask | BIT(11), 0) == 12);
+    assert(shortage(city, mask | BIT(8), 0) == 12);
 }
 static iptr village_sale(void *where, u32 good, u32 count, u32 tier, u32 debit) {
     assert(where == city && good == FISH && tier == 0 && debit == 1);
@@ -1970,7 +2620,7 @@ static void scenario_homes(void) {
     Method town[36] = {[0x118 / 8] = (Method)(void *)village_sale};
     *(Method **)market = table;
     *(Method **)city = town;
-    setup_market(3311 - MEAT_STAND);
+    setup_market(3311);
     *stock(city, FISH) = 256;
     blocked = FISH;
     assert(!stand_sale(market, FISH, 128, 0));
@@ -1980,7 +2630,7 @@ static void scenario_homes(void) {
     assert(stand_sale(market, FISH, 72, 0) == 72);
     assert(stand_sale(market, FISH, 200, 0) == 184);
     assert(!*stock(city, FISH) && accounts(city)->current[0] == 256);
-    setup_market(1314 - MEAT_STAND);
+    setup_market(1314);
     *stock(city, FISH) = 256;
     assert(!stand_sale(market, FISH, 128, 0));
 
@@ -2015,6 +2665,36 @@ static void scenario_homes(void) {
     assert(opening_growth(house, 31, 1, -2) == -2);
 }
 
+/* Isolate the Plus gates from the engine's service and occupancy checks.
+   Each basket uses only goods the current rank is allowed to receive. */
+static void promotion_baskets(void) {
+    const u32 dishes[] = {CARROTS, CHEESE_WHEEL, APPLES, FRESH_EGGS, ONIONS, CABBAGE, PASTRIES};
+    const u32 lengths[] = {0, 2, 3, 7};
+    for (u32 tier = 0; tier < 4; ++tier) {
+        home(tier);
+        const u32 n = needs[2];
+        for (u32 i = 0; i < n; ++i)
+            give(supplied(needs, i), (3072 + n - 1) / n);
+        for (u32 j = 0; j < lengths[tier]; ++j)
+            assert(home_receipt(house, dishes[j], 1));
+        Diet d = measure(house, 31);
+        assert(d.variety >= variety_goal[tier + 1] && evaluate(house, 31, 1) == 128);
+        for (u32 i = 0; i < EXTRA_COUNT; ++i)
+            *stock(city, extras[i]) = 256 * upgrade_extra(tier, extras[i]);
+        assert(framing(city, tier));
+        for (u32 bit = LEARNING; bit <= IMPORTS; bit <<= 1) {
+            campaign(city)->missed = bit;
+            int blocked = (tier >= 2 && (bit == LEARNING || bit == REPAIRS)) ||
+                          (tier == 3 && (bit == LIGHTS || bit == FINERY || bit == FITTINGS));
+            assert(framing(city, tier) == !blocked);
+            assert(evaluate(house, 31, 1) == (blocked ? 0 : 128));
+            assert(evaluate(house, 31, 0) == (blocked ? 104 : 128));
+        }
+        campaign(city)->missed = 0;
+        assert(framing(city, tier) && evaluate(house, 31, 1) == 128);
+    }
+}
+
 static void school_and_upgrade_books(void) {
     // The upgrade row quotes a one-time withdrawal for the selected home.
     assert(upgrade_extra(0, BOOKS) == 0 && upgrade_extra(1, BOOKS) == 0);
@@ -2039,6 +2719,88 @@ static void school_and_upgrade_books(void) {
     *stock(city, BOOKS) = 3 * 256;
     assert(!subscriptions(city, c, 5, LEARNING));
     assert(*stock(city, BOOKS) == 256);
+}
+
+static void light_maintenance(void) {
+    home(0);
+    static Method methods[] = {[0x88 / 8] = product};
+    Stand def = {methods, {0, 0}, 0};
+    _Alignas(8) u8 building[64] = {0};
+    *(void **)(building + 0x18) = city;
+    *(void **)(building + 0x20) = &def;
+    void *list[] = {building};
+    *(void ***)(city + 0x250) = list;
+    *(void ***)(city + 0x258) = list + 1;
+    for (u32 id = 0; id < 3000; ++id) {
+        def.goods[0] = id;
+        Census c = census(city);
+        assert(c.schools == (id == 1346 || id == 1347 || id == 1379));
+        assert(c.civic == (id == 1321 || id == 1325 || id == 1330 || id == 1347 || id == 1379));
+    }
+    for (u32 n = 0; n <= 9; ++n) {
+        home(0);
+        Census c = {.civic = n, .schools = 1};
+        u32 lots = (n + 3) / 4;
+        *stock(city, PLANKS) = *stock(city, NAILS) = 10 * 256;
+        for (u32 minute = 0; minute < 12; ++minute) {
+            assert(!subscriptions(city, c, minute, 0));
+            u32 balance = (10 - lots * ((minute + 1) / 6)) * 256;
+            assert(*stock(city, PLANKS) == balance && *stock(city, NAILS) == balance);
+        }
+    }
+
+    /* A shortage lasting several billing cycles costs one invoice on recovery. */
+    for (u32 short_good = 0; short_good < 2; ++short_good) {
+        home(4);
+        Census c = {.residents = 120, .citizens = 120, .wealthy = 120, .nobles = 120,
+                    .fed = 120, .schools = 1, .civic = 5};
+        Campaign *p = campaign(city);
+        p->minutes = 11;
+        u32 goods[] = {BOOKS, FURNITURE, CANDLES, 37, SPICES, CUT_STONE, GLASS, 44};
+        for (u32 j = 0; j < sizeof(goods) / sizeof(*goods); ++j)
+            *stock(city, goods[j]) = 12 * 256;
+        u32 *low = stock(city, short_good ? NAILS : PLANKS);
+        u32 *high = stock(city, short_good ? PLANKS : NAILS);
+        *low = 511;
+        *high = 768;
+        assert(repair_pairs(city) == 1);
+        for (u32 minute = 5; minute <= 18; ++minute) {
+            if (minute == 18)
+                ++*low;
+            p->pulse = (minute % 12) * 15;
+            p->receipts = 100;
+            settle_minute(city, p, c, 1);
+            assert(!unmet(city, 0) && !unmet(city, 1));
+            if (minute < 18) {
+                assert(p->missed == REPAIRS && unmet(city, 2) && unmet(city, 4));
+                assert(!p->minutes && *low == 511 && *high == 768);
+            }
+        }
+        assert(!p->missed && p->minutes == 1 && !*low && *high == 256);
+        assert(*stock(city, FURNITURE) == 10 * 256);
+        assert(*stock(city, CUT_STONE) == 12 * 256 && *stock(city, GLASS) == 12 * 256);
+        assert(*stock(city, 44) == 12 * 256);
+    }
+}
+
+/* One hour of municipal demand at the two upper ranks. These are stock
+   budgets, independent of production, trade, road layout and carrier speed. */
+static void municipal_budgets(void) {
+    for (u32 wealthy = 200; wealthy <= 201; ++wealthy) {
+        home(4);
+        Census c = {.residents = wealthy, .citizens = wealthy, .wealthy = wealthy,
+                    .nobles = wealthy - 50, .schools = 3, .civic = 5};
+        u32 groups = wealthy == 200 ? 1 : 2;
+        const u32 goods[] = {BOOKS, PLANKS, NAILS, FURNITURE, CANDLES, 37, SPICES};
+        const u32 hourly[] = {45, 20, 20, 10 * groups, 30 * groups, 15 * groups, 20 * groups};
+        *(u32 *)(city + 0x768) = 80 * 256;
+        for (u32 i = 0; i < sizeof(goods) / sizeof(*goods); ++i)
+            *stock(city, goods[i]) = hourly[i] * 256;
+        for (u32 minute = 1; minute <= 60; ++minute)
+            assert(!subscriptions(city, c, minute % 12, 0));
+        for (u32 i = 0; i < sizeof(goods) / sizeof(*goods); ++i)
+            assert(!*stock(city, goods[i]));
+    }
 }
 
 static void prosperity_trial(void) {
@@ -2157,8 +2919,187 @@ static void naval_trial(void) {
     assert(!p->flags);
 }
 
+static iptr pay_avenues(void *owner, uptr amount, uptr b, uptr c) {
+    *(int *)((u8 *)owner + 0x98) -= amount;
+    return 0;
+}
+static void test_roads(void) {
+    u8 town[CITY_BYTES] = {0}, island[232] = {0}, owner[160] = {0};
+    Method methods[28] = {[0xd8 / 8] = pay_avenues};
+    RoadTile grid[6 * 5] = {0};
+    *(Method **)owner = methods;
+    int *gold = (int *)(owner + 0x98);
+    *gold = 100;
+    *(void **)(town + 0x20) = island;
+    *(void **)(town + 0x28) = owner;
+    *(void **)(island + 112) = town;
+    *(RoadTile **)(island + 16) = grid;
+    memcpy(island + 8, (u16[]){40, 20, 6, 5}, 8);
+    assert(!avenue_cost(town));
+    grid[0].id = 2520;
+    assert(freight_percent(island, 40, 20) == 90);
+    assert(freight_percent(island, 39, 20) == 100);
+    assert(freight_percent(island, 46, 20) == 100);
+    assert(freight_percent(island, 40, 25) == 100);
+    grid[0].id = 2529;
+    assert(freight_percent(island, 40, 20) == 100);
+    grid[0].id = 2509;
+    assert(freight_percent(island, 40, 20) == 100);
+    RoadTile paving = {2500, 0, 1u << 25};
+    grid[0] = grid[1] = grid[6] = paving;
+    assert(freight_percent(island, 40, 20) == 115 && !avenue_cost(town));
+    grid[7] = paving;
+    grid[7].terrain = 2u << 25;
+    assert(!avenue_cost(town));
+    grid[7].terrain = paving.terrain | 0x80000000u;
+    assert(freight_percent(island, 41, 21) == 135 && avenue_cost(town) == 1);
+    grid[0].id = 0;
+    assert(freight_percent(island, 41, 21) == 115 && !avenue_cost(town));
+    for (int i = 0; i < 12; ++i)
+        grid[i] = paving;
+    assert(avenue_cost(town) == 1);
+    grid[12] = grid[13] = paving;
+    assert(avenue_cost(town) == 2);
+    for (int i = 0; i < 14; ++i)
+        civic_tick(town, 0);
+    assert(*gold == 100 && !*last_avenue_cost(town));
+    civic_tick(town, 2);
+    assert(*gold == 98 && *last_avenue_cost(town) == 2 && !campaign(town)->balance);
+    for (int i = 0; i < 30; ++i)
+        grid[i] = paving;
+    assert(avenue_cost(town) == 3 && freight_percent(island, 45, 24) == 135);
+    *(void **)(island + 112) = 0;
+    for (int i = 0; i < 15; ++i)
+        civic_tick(town, 1);
+    assert(*gold == 98 && !*last_avenue_cost(town) && campaign(town)->balance);
+}
+
+static void shopping_checks(void) {
+    home(1);
+    Method methods[52] = {[0x190 / 8] = get_switch};
+    *(Method **)market = methods;
+    setup_market(ANIMAL_COUNTER);
+    blocked = 0;
+    _Alignas(8) u8 hub[32] = {0};
+    set16(hub, 10, 50);
+    set16(market, 10, 26);
+    set16(house, 10, 51);
+    close_shopping_minute(city);
+    *stock(city, FISH) = 72;
+    /* Availability probes for route planning cannot create orders. */
+    for (u32 j = 0; j < 20; j++)
+        assert(stand_available(market, FISH) == 72);
+    assert(stand_sale(market, FISH, 64, 1) == 64);
+    assert(stand_sale(market, FISH, 64, 1) == 8);
+    assert(!stand_sale(market, FISH, 64, 1));
+    assert(!stand_sale(market, SALT, 16, 1));
+    assert(home_receipt(house, CARROTS, 1) == 1);
+    assert(!home_receipt(house, CARROTS, 1));
+    assert(shopping_report(city, hub, NULL).state == COUNTING);
+    set16(market, 10, 25);
+    *stock(city, FISH) = 99;
+    assert(stand_sale(market, FISH, 64, 1) == 64);
+    close_shopping_minute(city);
+    Shopping r = shopping_report(city, hub, NULL);
+    assert(r.state == RECORDED && r.filled == 1 && r.shortfall == 2 && r.home == 1 && r.busiest == FISH);
+    ProductOrders orders[STOCK_END] = {0};
+    shopping_report(city, market, orders);
+    assert(orders[FISH].filled == 1 && orders[FISH].shortfall == 0);
+    assert(*stock(city, FISH) == 35);
+    close_shopping_minute(city);
+    r = shopping_report(city, hub, NULL);
+    assert(!r.filled && !r.shortfall && !r.home && !r.busiest);
+    for (u32 i = 0; i <= SHOP_LIMIT; i++)
+        shopping_event(house, FISH, HOME_DELIVERY);
+    close_shopping_minute(city);
+    assert(shopping_report(city, hub, NULL).state == OVERFLOWED);
+    close_shopping_minute(city);
+    assert(shopping_report(city, hub, NULL).state == RECORDED);
+    memset(market, 0, sizeof market);
+}
+static void district_checks(void) {
+    _Alignas(8) u8 hub[32] = {0}, other[sizeof house] = {0};
+    home(1);
+    void *homes[] = {house, NULL, other};
+    *(void **)(city + 0x2b0) = homes;
+    *(void **)(city + 0x2b8) = homes + 3;
+    set16(hub, 10, 24);
+    DistrictCounts d = district_census(city, hub);
+    assert(d.homes == 1 && d.people == 8 && !d.fed);
+    give(FISH, 1536);
+    give(POTATO, 1536);
+    assert(!district_census(city, hub).fed);
+    assert(home_receipt(house, CARROTS, 1));
+    assert(district_census(city, hub).fed == 8);
+    memcpy(other, house, sizeof house);
+    set16(other, 0x50, 64);
+    memset(other + 0x54, 0, 10);
+    d = district_census(city, hub);
+    assert(d.homes == 2 && d.people == 9 && d.fed == 8);
+    _Alignas(8) u8 second[32] = {0};
+    set16(second, 12, 24);
+    DistrictCounts shared = district_census(city, second);
+    assert(shared.people == d.people && shared.fed == d.fed);
+    assert(district_census(city, hub).people == d.people);
+    *(void **)(city + 0x2b0) = homes + 2;
+    *(void **)(city + 0x2b8) = homes + 1;
+    assert(!district_census(city, hub).people);
+    *(void **)(city + 0x2b0) = homes;
+    *(void **)(city + 0x2b8) = homes + 3;
+    set16(other, 0x50, 0);
+    assert(district_census(city, hub).homes == 1);
+    set16(hub, 12, 1);
+    assert(!district_census(city, hub).homes);
+    set16(hub, 10, 0xffff);
+    assert(!district_census(city, hub).homes);
+    *(void **)(city + 0x2b0) = *(void **)(city + 0x2b8) = NULL;
+}
+static void prospect_checks(void) {
+    _Alignas(8) u8 land[0x140] = {0};
+    const u32 climates[][2] = {
+        {0, STONE_RICH}, {8, STONE_RICH}, {0x948, MIXED_GROUND}, {0x908, MIXED_GROUND},
+        {0x06a, CLAY_RICH}, {0x062, CLAY_RICH}, {0x6b8, CLAY_RICH}, {0x698, CLAY_RICH},
+        {0x04c, STONE_RICH}, {0x044, STONE_RICH}, {0xffe, MIXED_GROUND}
+    };
+    *(void **)(city + 0x20) = land;
+    set16(land, 8, 100);
+    set16(land, 10, 80);
+    set16(land, 12, 80);
+    set16(land, 14, 80);
+    assert(!deposit(city, 1054, 99, 80) && !deposit(city, 1056, 100, 160));
+    for (u32 i = 0; i < sizeof climates / sizeof *climates; i++) {
+        for (u32 grain = 0; grain < 2; grain++) {
+            u32 mask = 0xf000 | climates[i][0] | grain, bias = climates[i][1];
+            u32 sites[2] = {0}, added[2] = {0};
+            for (u32 x = 100; x < 180; x += 5)
+                for (u32 y = 80; y < 160; y += 5) {
+                    set16(land, 0x134, 0x1949);
+                    int clay = deposit(city, 1054, x, y), rock = deposit(city, 1056, x, y);
+                    set16(land, 0x134, mask);
+                    assert(mineral_region(land) == bias);
+                    int c = deposit(city, 1054, x, y), r = deposit(city, 1056, x, y);
+                    assert(c + r <= 1 && c >= clay && r >= rock);
+                    sites[0] += c;
+                    sites[1] += r;
+                    added[0] += c - clay;
+                    added[1] += r - rock;
+                }
+            assert(sites[0] && sites[1]);
+            assert(!!added[0] == (bias == CLAY_RICH));
+            assert(!!added[1] == (bias == STONE_RICH));
+        }
+    }
+    *(void **)(city + 0x20) = NULL;
+}
 int main(void) {
+    shopping_checks();
+    district_checks();
+    prospect_checks();
+    test_roads();
+    promotion_baskets();
     school_and_upgrade_books();
+    light_maintenance();
+    municipal_budgets();
     prosperity_trial();
     naval_trial();
     scenario_homes();
@@ -2170,12 +3111,17 @@ int main(void) {
 #endif
     livestock();
     shortages();
+    landfall();
+    town_forecast();
+    mill_schedule();
+    freight_frontage();
     rivals();
     growing_food();
     mixed_farm();
     agriculture();
     worker_feed();
     workshop_minutes();
+    workshop_interruptions();
     test_production_rates();
     port_orders();
     shipping();

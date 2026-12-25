@@ -8,7 +8,7 @@ export const slug = (s: string) =>
     .replace(/[^a-z0-9\s-]/g, "")
     .trim()
     .replace(/\s+/g, "-")
-export const { ranks, victory } = data
+export const { ranks, victory, maintenance, construction, hulls } = data
 export type Good = {
   id: number
   name: string

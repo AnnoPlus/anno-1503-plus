@@ -59,6 +59,18 @@ class LabTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 price_changes(changes)
 
+    def test_persistent_pickup_requires_continuous_backlog(self):
+        rows = [sample(n, 1) for n in range(151)]
+        for row in rows:
+            row["lab"]["workshops"][0]["outputs"] = [[41, 5 * 256]]
+            row["capacity"] = 100 * 256
+        self.assertTrue(any("unchanged for 10 min" in w for w in warnings(rows)))
+        rows[60]["goods"] = {"41": [100 * 256]}
+        self.assertFalse(any("unchanged for 10 min" in w for w in warnings(rows)))
+        rows[60]["goods"] = {}
+        rows[60]["lab"]["workshops"][0]["outputs"] = [[41, 0]]
+        self.assertFalse(any("unchanged for 10 min" in w for w in warnings(rows)))
+
     def test_timing_and_pickup(self):
         rows = [sample(i) for i in range(31)]
         self.assertIn("4.00×", inspect(rows)[0]["detail"])
@@ -68,6 +80,15 @@ class LabTests(unittest.TestCase):
         rows[10] = sample(10)
         rows[10]["income"] = None
         self.assertFalse(warnings(rows))
+
+    def test_full_store_restarts_pickup_timer_for_that_good_only(self):
+        rows = [sample(i) for i in range(62)]
+        for row in rows:
+            row["capacity"] = 512
+            row["goods"]["90"] = [512 if row["tick"] <= 60000 else 256, 0, 0, 0]
+            row["goods"]["42"] = [512, 0, 0, 0]
+        self.assertFalse(warnings(rows[:-1]))
+        self.assertIn("pickup", warnings(rows)[0])
 
     def test_legacy_and_growth(self):
         rows = [sample(i, 1) for i in range(151)]
@@ -98,6 +119,33 @@ class LabTests(unittest.TestCase):
             rows[15][key] = value
             self.assertFalse(any("Empty taverns" in w for w in warnings(rows)))
             rows[15][key] = previous
+
+    def test_human_services_and_separate_invoices(self):
+        rows = [sample(i) for i in range(31)]
+        for row in rows:
+            row["lab"] = dict(row["lab"], workshops=[], overdue=17)
+            row["population64"] = [0, 0, 40 * 64, 0, 0]
+            row["buildings"]["1335"] = 1
+            row["drinks"] = [0, 0, 0]
+        self.assertEqual(len(warnings(rows)), 3)
+        rows[15]["lab"]["overdue"] = 16
+        rows[15]["drinks"][0] = 256
+        self.assertEqual(warnings(rows), ["+120 s · Repairs overdue for two minutes"])
+        del rows[15]["lab"]["overdue"]
+        self.assertFalse(warnings(rows))
+
+    def test_missing_counter_respects_combined_markets(self):
+        rows = [sample(i, 1) for i in range(31)]
+        for row in rows:
+            row["hungry"] = 1
+            row["goods"] = {"24": [2 * 256], "26": [4 * 256]}
+        self.assertTrue(any("no animal counter" in w for w in warnings(rows)))
+        for key in ("1310", "1322", "1323", "1324", "3311"):
+            rows[15]["buildings"][key] = 1
+            self.assertFalse(any("no animal counter" in w for w in warnings(rows)))
+            del rows[15]["buildings"][key]
+        rows[15]["income"] = None
+        self.assertFalse(any("no animal counter" in w for w in warnings(rows)))
 
     def test_shortage_timeline(self):
         rows = [sample(i) for i in range(60)]
@@ -211,6 +259,25 @@ class LabTests(unittest.TestCase):
         self.assertEqual(advancement()["status"], "info")
         self.assertIn("citizens or higher 0 · peak 18", advancement()["detail"])
 
+    def test_meat_sales_do_not_hide_missing_produce(self):
+        rows = [sample(i, 1) for i in range(230)]
+        for n in (10, 50):
+            rows[n]["buildings"]["825"] = 1
+        rows[-1]["goods"].update({"40": [2048, 0, 0, 0], "24": [128, 0, 0, 128]})
+
+        def warnings_for_town():
+            return [r["title"].split(" · ")[-1] for r in inspect(rows, "rivals")
+                    if r["status"] == "watch"]
+
+        self.assertIn("potato access", warnings_for_town())
+        self.assertIn("vegetable supply", warnings_for_town())
+        rows[-1]["goods"]["40"][3] = 93
+        self.assertIn("potato access", warnings_for_town())
+        rows[-1]["goods"]["40"][3] = 256
+        rows[-1]["goods"]["57"] = [128, 0, 0, 128]
+        self.assertNotIn("potato access", warnings_for_town())
+        self.assertNotIn("vegetable supply", warnings_for_town())
+
     def test_short_lived_replacement_farms(self):
         rows = [sample(i, 1) for i in range(20)]
         for i in (2, 3, 10):
@@ -271,6 +338,26 @@ class LabTests(unittest.TestCase):
         rows[1]["buildings"]["1325"] = 1
         self.assertEqual(materials(), [])
 
+    def test_rival_markets_need_customers_and_the_right_rank(self):
+        rows = [sample(0, 1), sample(226, 1)]
+
+        def markets():
+            return {
+                r["title"].split(" · ")[-1]: r["status"] for r in inspect(rows, "rivals")
+            }
+
+        rows[-1]["goods"]["26"] = [9000, 200, 0, 0]
+        self.assertEqual(markets()["staple sales"], "watch")
+        rows[-1]["buildings"]["1324"] = 1
+        self.assertEqual(markets()["early market"], "watch")
+        self.assertEqual(markets()["staple sales"], "watch")
+        rows[-1]["goods"]["26"][3] = 128
+        self.assertEqual(markets()["staple sales"], "info")
+        capital = sample(0, 1)
+        capital.update(island=2, population64=[0, 0, 0, 0, 500 * 64])
+        rows.insert(1, capital)
+        self.assertNotIn("early market", markets())
+
     def test_rival_survival_excludes_lost_towns_and_villages(self):
         towns = [sample(0, 1), sample(0, 2), sample(900, 2)]
         village = sample(900, 1)
@@ -283,6 +370,31 @@ class LabTests(unittest.TestCase):
         towns.append(sample(900, 1))
         checks = {r["title"]: r for r in inspect(towns, "progression")}
         self.assertEqual(checks["Rival survival"]["status"], "info")
+
+    def test_rival_benchmark_counts_ports_and_requires_retention(self):
+        rows = []
+        for n in range(2701):
+            town = sample(n, 1)
+            town.update(expense=0, population64=[0, 0, 64 * 40, 0, 0])
+            rows.append(town)
+
+        def result():
+            return next(
+                r["status"] for r in inspect(rows, "progression")
+                if r["title"] == "Rival 1 · three hours"
+            )
+
+        self.assertEqual(result(), "pass")
+        rows[500]["population64"] = rows[501]["population64"] = [0] * 5
+        self.assertEqual(result(), "watch")
+        rows[500]["population64"] = rows[501]["population64"] = [64 * 40, 0, 0, 0, 0]
+        rows[-1]["population64"] = [64 * 40, 0, 0, 0, 0]
+        self.assertEqual(result(), "watch")
+        rows[-1]["population64"] = [0, 0, 0, 64 * 40, 0]
+        self.assertEqual(result(), "pass")
+        for town in rows[1:]:
+            rows.append(dict(town, island=2, income=0, expense=2, population64=[0] * 5))
+        self.assertEqual(result(), "watch")
 
     def test_missing_placements(self):
         results = inspect([sample(0)], "production")

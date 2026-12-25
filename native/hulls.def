@@ -1,0 +1,7 @@
+// Shipyard action, deck planks, nails
+HULL(122, 2, 1)
+HULL(123, 5, 2)
+HULL(124, 9, 4)
+HULL(125, 3, 2)
+HULL(126, 7, 4)
+HULL(127, 12, 6)

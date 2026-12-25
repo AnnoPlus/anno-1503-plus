@@ -69,13 +69,13 @@ def stamp(v, value, x, top, max_width, face="MainMedium", *, left_align=False):
 
 
 def draw(cat, kind, rows):
-    name = ("Meat, fish & dairy", "Produce & bakery")[kind]
+    name = ["Butcher & fishmonger", "Greengrocer", "Dairy stall", "Baker's stall"][kind]
     for v in cat.scene(
         "Buildings",
         "Food stands",
         name,
         "food_stands.h · production_art.py",
-        capture=("stand-meat", "stand-produce")[kind],
+        capture=("stand-meat", "stand-produce", "stand-dairy", "stand-baker")[kind],
     ):
         # Keep the header plank and replace the workshop's substitute title font.
         v.data["layers"].pop()
@@ -96,21 +96,21 @@ def draw(cat, kind, rows):
             amount = (
                 (24, 12, 8, 6, 9, 3, 14, 7, 5, 2),
                 (16, 7, 11, 8, 6, 5, 12, 4, 3, 2),
-            )[kind][j]
+            )[kind % 2][j]
             stamp(v, amount, x + 10, y + 41, 21, "MainSmall")
             v.data["offers"].append([g, p])
     cat.state["note"] = "Retail prices in gold per tonne. Quantities are sample stock."
 
 
 def comparison(cat):
-    """Show both sides at a single scale for direct browser review."""
+    """Show all four counters at a single scale for direct browser review."""
     page = cat.pages["Food stands"]
-    left, right = page["states"]
+    states = list(page["states"])
     for scale, label in enumerate(("Standard", "Compact")):
         cat.scene(
-            "Buildings", "Food stands", "Both · " + label, page["source"], artwork=True
+            "Buildings", "Food stands", "All counters · " + label, page["source"], artwork=True
         )
-        for state in (left, right):
+        for state in states:
             cat.state["views"].append(dict(state["views"][scale], name=state["name"]))
-        cat.state["note"] = left["note"]
-    page["states"] = page["states"][2:] + [left, right]
+        cat.state["note"] = states[0]["note"]
+    page["states"] = page["states"][len(states):] + states

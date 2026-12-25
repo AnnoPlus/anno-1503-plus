@@ -159,8 +159,10 @@ class Driver:
                 self.press(5, True)
             self.move(460, 648)
             self.expect("Ore Monopoly")
+        # Both verified lists include First Harvest above Spice Coast.
+        # The short list still has the Tutorials and Continuous games headers.
         row = 564 if industry else 606 if case == "rivals" else 522
-        self.click(822, row - 46 if short_list else row)
+        self.click(822, row)
         time.sleep(0.35)
         self.click(1384, 975)
         self.expect("Briefing" if industry else "Choose a flag", timeout=30)

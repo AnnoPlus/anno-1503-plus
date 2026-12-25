@@ -4,6 +4,7 @@ The test makes no writes to the
 Steam folder, and no commercial data in the fixtures.
 """
 
+import re
 import struct
 import sys
 from collections import Counter
@@ -13,6 +14,7 @@ from pathlib import Path
 game = Path(sys.argv[1])
 from footprints import LOTS, REBUILT
 import cargo
+from construction import BILLS, HULLS
 import market
 import atlas as art
 from anno_formats import entry_fields, make_entry, read_entries
@@ -46,6 +48,9 @@ assert milestones[milestones.index(b"  Id:\t\tHOLZKOHLE") + 1].split() == [
     b"Preis:",
     b"30",
 ]
+# Keep the original tier-specific tavern requirements.
+assert [milestones[i + 1].split()[1] for i, line in enumerate(milestones)
+        if line.split()[:2] == [b"Ware:", b"WIRTSHAUS"]] == [b"0.4", b"0.5", b"0.5", b"0.4"]
 # Only the Citizen tier gets a wider goods window. Two missing
 # imports (3/5 at full supply) must still fall short of promotion.
 start = milestones.index(b"  BGruppeNr:  BUERGER")
@@ -59,12 +64,13 @@ for stage, rank, population, group in (
     ("1A", 0, 30, (825, *range(760, 764))),
     ("1B", 0, 80, (826, *range(764, 768), 811, *range(712, 716))),
     ("1C", 0, 125, (1040, 1043, 827)),
-    ("2A", 1, 25, (1041, 1042, 1044, 1045, 1046, 1047)),
+    ("2A", 1, 25, (1041, 1045, 1046, 1047)),
     ("2B", 1, 50, (1048, 1050, 1054)),
-    ("2C", 1, 80, (1035, 1051, 1055, 1056)),
-    ("2D", 1, 120, (1049, 1057, 1058)),
-    ("2F", 1, 240, (1034, 1052)),
-    ("3A", 2, 120, (1053, 1059)),
+    ("2C", 1, 80, (1035, 1042, 1044, 1049, 1051, 1055, 1056)),
+    ("2D", 1, 120, (1052, 1057, 1058)),
+    ("2F", 1, 240, (1034,)),
+    ("2E", 1, 170, (1053,)),
+    ("3A", 2, 120, (1059,)),
 ):
     gate = f"INFRA_STUFE_{stage}"
     assert f"  Stufe:   {gate}, {rank}, {population}".encode() in milestones
@@ -73,6 +79,23 @@ for stage, rank, population, group in (
 for file in ("Anlagen.classic", "Anlagen.dat", "Anlagen.addon"):
     entries = read_entries(game / file)
     verify_producer_graph(entries)
+    for ident, (w, h) in LOTS.items():
+        if ident >= 1300:
+            continue
+        fields = entry_fields(entries[ident])
+        assert fields[b"HEAD"][32:36] == bytes((1 << n) - 1 for n in (w,h,w,h)), (file, ident)
+        assert b"CONPO2" not in fields[b"OBJECTPOS"], (file, ident)
+        rows = struct.unpack(f"<{3*h}I", fields[b"WALKMASK"])
+        for x in range(1, w * 3, 3):
+            assert not (rows[0] | rows[-1]) & (1 << x), (file, ident)
+        for y in range(1, h * 3, 3):
+            assert not rows[y] & (1 | (1 << (3*w-1))), (file, ident)
+    for ident, (timber, *_) in BILLS.items():
+        assert entry_fields(entries[ident])[b"HEAD"][4] == timber, (file, ident)
+    assert BILLS[1322] == (4, 6, 0, 0, 0, 0)
+    assert BILLS[1346] == (4, 4, 0, 0, 0, 0)
+    for ident in (801, 1048, 1051, 1017, 1019, 1035, 1205, 1301, 1302):
+        assert ident not in BILLS, "Do not gate the starter chains on their own outputs"
     # A leather carrier makes the armour tree expand to 80 alternatives
     # at scenario start, even with only three producers for leather.
     invalid = make_entry(entries[1049], 1049, {b"WARE": b"LEDER\0UNUSED\0"})
@@ -85,6 +108,7 @@ for file in ("Anlagen.classic", "Anlagen.dat", "Anlagen.addon"):
     for ident, gate in GATES.items():
         assert entry_fields(entries[ident])[b"INFRAMIN"] == gate + b"\0", (file, ident)
     for farm, plot, crop, output in (
+        (809, 708, b"KARTOFFEL", b"KART2"),
         (825, 760, b"ROOTBED", b"CARROT"),
         (826, 764, b"POME", b"APPLE"),
     ):
@@ -101,6 +125,7 @@ for file in ("Anlagen.classic", "Anlagen.dat", "Anlagen.addon"):
     assert entry_fields(entries[1037])[b"INFRAMIN"] == b"INFRA_STUFE_FORSCH\0"
     # Match the integer batches used in the DLL shortage and throughput tests.
     for ident, output, batch, costs in (
+        (1060, 0.5, 3, (6, 0)),
         (1048, 2, 10, (15, 0)),
         (1049, 2, 12, (12, 3)),
         (1013, 2, 12, (24, 3)),
@@ -119,7 +144,7 @@ for file in ("Anlagen.classic", "Anlagen.dat", "Anlagen.addon"):
         (1034, [b"EISENERZ", b"HOLZKOHLE"], [b"EISEN"]),
         (1035, [b"HOLZ"], [b"HOLZKOHLE"]),
         (1037, [b"EISEN", b"HOLZKOHLE"], [b"SCHWERT"]),
-        (809, [b"KARTOFFEL", b"GRAS"], [b"ALKOHOL", b"KART2"]),
+        (1060, [b"KART2"], [b"ALKOHOL"]),
         (1014, [b"HOPFEN", b"KORN"], [b"ALKOHOL"]),
         (1013, [b"ZUCKER", b"HOLZ"], [b"ALKOHOL"]),
         (1048, [b"HOLZ"], [b"SEILE"]),
@@ -150,10 +175,32 @@ for file in ("Anlagen.classic", "Anlagen.dat", "Anlagen.addon"):
     assert coop[b"PROD3"][:6] == legacy[b"PROD3"][:6]
     assert struct.unpack_from("<HH", coop[b"PROD3"]) == (0, 5)
     assert coop[b"PROD3"][40:] == mill[b"PROD3"][40:]
+    for ident, size in ((1346, (5, 4)), (1347, (5, 4)), (1379, (6, 5))):
+        assert LOTS[ident] == size
+    for field in (b"WALKMASK", b"SHOTMASK", b"OWNMASK", b"ENTRANCE"):
+        assert entry_fields(entries[1346])[field] == entry_fields(entries[1347])[field]
+    for ident, width, gate in ((1322, 4, b"2F"), (1323, 4, b"4A"), (1324, 5, b"5A")):
+        assert entry_fields(entries[ident])[b"INFRAMIN"] == b"INFRA_STUFE_" + gate + bytes(1)
+        assert LOTS[ident] == (width, width)
+    ranks = {b"PIONIER", b"SIEDLER", b"BUERGER", b"KAUFLEUTE", b"ARISTOKRATEN"}
+    seen = set()
+    for ident in range(500, 600):
+        if ident in entries:
+            fields = entry_fields(entries[ident])
+            kind = fields.get(b"PRODTYPE", b"").rstrip(bytes(1))
+            if kind in ranks:
+                seen.add(kind)
+                assert fields[b"HEAD"][17] == 24, ident
+    assert seen == ranks, seen
+    for ident in (1310, 1311, 1312, 1319, 1322, 1323, 1324):
+        fields = entry_fields(entries[ident])
+        assert fields[b"HEAD"][17] == 24, ident
+        # The planner picks the last native fish counter, even when locked.
+        assert (b"NAHRUNG" in products(fields, b"WARE")) == (ident == 1310), ident
     for ident, (w, h) in LOTS.items():
         fields = entry_fields(entries[ident])
         assert tuple(fields[b"HEAD"][:2]) == (w, h), (ident, file)
-        if ident not in (*REBUILT, 1040):
+        if ident not in (*REBUILT, 1040, 1322, 1323, 1324, 1346, 1347, 1379):
             continue
         masks = []
         for field in (b"WALKMASK", b"SHOTMASK", b"OWNMASK"):
@@ -161,14 +208,21 @@ for file in ("Anlagen.classic", "Anlagen.dat", "Anlagen.addon"):
             assert len(rows) == h * 3 and not any(r >> (3 * w) for r in rows)
             masks.append(rows)
         walk, shot, own = masks
-        assert walk == shot and not any(own)
+        assert not any(own)
         # Each worker endpoint needs a clear subcell, a matching socket
         # and a road-facing entrance bit. Test the actual packed fields.
         points = list(struct.iter_unpack("<ff", fields[b"ENTRANCE"]))
         assert len(points) == 4
+        if ident < 1300:
+            assert all((a & b) == a for a, b in zip(walk, shot, strict=True))
+            for x, y in points:
+                assert not (walk[int(y*3)] >> int(x*3) & 1)
+            continue
+        assert walk == shot
         obj = fields[b"OBJECTPOS"].split(b"CONPO2")[1]
-        assert int.from_bytes(obj[:2], "little") == len(obj) - 2
-        sockets = list(struct.iter_unpack("<BBB", obj[2:]))
+        end = 2 + int.from_bytes(obj[:2], "little")
+        assert end == len(obj) or (ident == 1347 and obj[end:].startswith(b"WPLANE"))
+        sockets = list(struct.iter_unpack("<BBB", obj[2:end]))
         assert len(sockets) == sum(3 * w - r.bit_count() for r in walk)
         for x, y, direction in sockets:
             assert x < 3 * w and y < 3 * h and not (walk[y] >> x & 1)
@@ -181,7 +235,7 @@ for file in ("Anlagen.classic", "Anlagen.dat", "Anlagen.addon"):
         (825, 808),
         (826, 812),
         (827, 820),
-        *((i, 809) for i in range(1041, 1060) if i not in REBUILT),
+        *((i, 1041) for i in range(1042, 1061) if i not in REBUILT),
     ]:
         actual, original = (entry_fields(entries[i]) for i in (ident, model))
         assert actual[b"HEAD"][:2] == original[b"HEAD"][:2]
@@ -214,10 +268,14 @@ for file in ("Anlagen.classic", "Anlagen.dat", "Anlagen.addon"):
 view = PE((game / "View.dll").read_bytes())
 text = (game / "Languages/Eng/Texte.dat").read_bytes().decode("cp1252")
 assert text.count("Gold per minute") == 2
+for block in text.split("[TOOLTIP:BAUMENU_")[1:]:
+    picker = block.split("[", 1)[0].lower()
+    assert not any(word in picker for word in ("cut stone", " glass", " furniture", "gold/min", " planks", " nails"))
 ships = text.split("[TOOLTIP:WERFTSCHIFFSBAU]")[1].splitlines()[3:15]
 assert len(ships) == 12
 for i, line in enumerate(ships):
-    assert line.endswith(f"\\n{1 + i // 2 % 3}t Nails")
+    wood, nails = HULLS[i // 2]
+    assert line.endswith(f"\\n{wood}t Planks\\n{nails}t Nails")
 assert "Upkeep per minute" in text
 assert "Rotate left (,)\r\nRotate right (.)" in text
 assert FARM_MODELS == {825: 825, 826: 826, 1043: 1040, 827: 827}
@@ -282,7 +340,7 @@ for suffix, repeat in (("", 2), ("_ADDON", 1)):
         .splitlines()
     )
     assert len(tips) == 30 * repeat
-    for cell, name in ((3, "Meat, fish & dairy"), (7, "Produce & bakery")):
+    for cell, name in ((3, "Butcher & fishmonger"), (7, "Greengrocer")):
         assert tips[cell * repeat : (cell + 1) * repeat] == [name] * repeat
 buttons = Counter()
 for menu, rva in BASES.items():
@@ -325,9 +383,9 @@ for menu, rva in BASES.items():
             continue
         rank = (
             "Citizens"
-            if ident in (1053, 1059)
+            if ident == 1059
             else "Pioneers"
-            if menu == FARM
+            if menu == FARM or ident == 1060
             else "Settlers"
         )
         assert lines[2 * n : 2 * n + 2] == [f"{name}\\n%d0 {rank}"] * 2
@@ -349,6 +407,16 @@ for atlas in ("ToolGfx/fenster", "ToolGfx/fenster8", "Languages/Eng/ToolGfx/fens
     }
     assert "PLUS_PANTRY" not in dict(items)
     frames = art._frames((game / (atlas + ".tex")).read_bytes())
+    if len(sys.argv) > 2:
+        # Atlas offsets shift when Plus adds other buttons. Compare each
+        # original state after normalising only its frame index.
+        stock = Path(sys.argv[2])
+        old = dict(art._access((stock / (atlas + ".inc")).read_bytes()))
+        source_frames = art._frames((stock / (atlas + ".tex")).read_bytes())
+        for bank in ("THUMBNAIL" + FARM, "THUMBNAILSEEFAHRT"):
+            for slot in range(12, 15):
+                i = dict(items)[bank] + slot
+                assert frames[i] == art._identify(source_frames[old[bank] + slot], i)
     assert "PLUS_BASKET" not in dict(items)
     size = (191, 490) if atlas.endswith("8") else (244, 629)
     panel = art._decode(frames[dict(items)["PLUS_HOME"]], additional_sizes=(size,))
@@ -359,14 +427,31 @@ for atlas in ("ToolGfx/fenster", "ToolGfx/fenster8", "Languages/Eng/ToolGfx/fens
     top = size[0] * (140 if atlas.endswith("8") else 179)
     assert panel[:2] == size and panel[2][:top] == source[2][:top]
     assert min(panel[2][top:]) >= 0
-    # The brewery is the last populated mine cell. Its three frames must
+    # The last industry occupies the final active cell. Its three frames must
     # never overwrite the first military button in any language or size.
     assert groups["THUMBNAIL" + MINES] == 3 * (MENUS[MINES].index(1059) + 1)
     assert groups["THUMBNAILDIVERSES"] == 30 * 3
     public_start = dict(items)["THUMBNAILDIVERSES"]
+    # All civic portraits use the native rim and fill the tile at both
+    # resolutions. A whole plaza shrunk to fit would leave mostly grass.
+    roads_start = dict(items)["THUMBNAILWEG"]
+    grass_start = dict(items)["THUMBNAIL" + FARM]
     for state in range(3):
-        slots = [frames[public_start + j * 3 + state] for j in (3, 7)]
-        assert art._decode(slots[0]) != art._decode(slots[1])
+        base = frames[grass_start + state]
+        w, h, grass = art._decode(base)
+        ground = farm_ground(w, h, grass)
+        unique = set()
+        for start, slots in ((public_start, (3, 7, 12, 13)), (roads_start, (2, 3, 7, 9, 10))):
+            for slot in slots:
+                frame = frames[start + 3 * slot + state]
+                width, height, body = art._decode(frame)
+                assert (width, height) == (w, h)
+                assert art._parts(frame)["HEAD"][4:6] == art._parts(base)["HEAD"][4:6]
+                changed = [k for k, colour in enumerate(body) if colour != ground[k]]
+                assert all(3 <= k % w < w - 3 and 3 <= k // w < h - 3 for k in changed)
+                assert len(changed) > (w - 6) * (h - 6) * 0.62, (slot, state, len(changed))
+                unique.add(tuple(body))
+        assert len(unique) == 9
     plate = dict(items)["PLUS_COUNTER"]
     size = (191, 491) if atlas.endswith("8") else (245, 629)
     assert art._decode(frames[plate], additional_sizes=(size,)) != art._decode(
@@ -479,8 +564,54 @@ def depths(raw):
     raise AssertionError("Missing depth terminator")
 
 
+def check_paving(raw, side, zoom, w, h, ax, ay):
+    # Decode the shipped depth stream independently of the art generator.
+    scale = 1 << zoom
+    assert w == 84 * side // scale and ax == w // 2
+    assert abs((h - ay) * scale - 21 * side) < scale
+    x = y = pos = 0
+    edge = {}
+    while True:
+        skip = raw[pos]
+        pos += 1
+        if skip == 255:
+            break
+        if skip == 254:
+            x = 0
+            y += 1
+            continue
+        x += skip
+        run = raw[pos]
+        pos += 1
+        for _ in range(run & 63):
+            if run >= 64 and y >= ay:
+                assert abs(2*x + 1 - w) + 4*(y - ay) + 2 <= w + 4
+                if x == ax and y >= h - 2:
+                    edge[y] = struct.unpack_from("b", raw, pos)[0]
+            x += 1
+            pos += 2
+    for row in (h - 2, h - 1):
+        dy = (row - ay) * scale + (scale - 1) / 2
+        assert edge[row] == -1 - round(dy * 16 / 21), (side, zoom, row, edge)
+
+
 for file in ("Anlagen.classic", "Anlagen.dat", "Anlagen.addon"):
     with StructureArt(game / file) as archive:
+        if len(sys.argv) > 2:
+            with StructureArt(Path(sys.argv[2]) / file) as original:
+                for ident in (801, 810):
+                    model = entry_fields(original._entries[ident])[b"HAEUSER"]
+                    assert model == entry_fields(archive._entries[ident])[b"HAEUSER"]
+                    for _, start, stop in _chunks(model, 0, len(model)):
+                        for tag, a, b in _chunks(model, start + 32, stop):
+                            if tag != b"TEXTURES":
+                                continue
+                            zoom, n = struct.unpack_from("<II", model, a + 16)
+                            for i in range(n):
+                                off, size = struct.unpack_from("<II", model, a + 24 + i * 36 + 24)
+                                src = original._textures[zoom][0] + off
+                                dst = archive._textures[zoom][0] + off
+                                assert original._archive[src:src+size] == archive._archive[dst:dst+size]
         models = [
             *range(760, 768),
             825,
@@ -499,16 +630,16 @@ for file in ("Anlagen.classic", "Anlagen.dat", "Anlagen.addon"):
             1051,
             1052,
             1053,
-            *range(1054, 1060),
-            1310,
-            1311,
+            *range(1054, 1061),
+            1310, 1311, 1312, 1319, 1322, 1323, 1324, 1346, 1347, 1379,
         ]
         bounds = {z: stop for z, (_, stop) in archive._textures.items()}
         spans = {z: [] for z in bounds}
         for ident in models:
             fields = entry_fields(archive._entries[ident])
             model = fields[b"HAEUSER"]
-            ((_, start, stop),) = _chunks(model, 0, len(model))
+            (_, start, stop), *layers = _chunks(model, 0, len(model))
+            assert not layers
             seen = set()
             chunks = list(_chunks(model, start + 32, stop))
             cycle = {1040: 48, 1042: 16}.get(ident)
@@ -542,9 +673,18 @@ for file in ("Anlagen.classic", "Anlagen.dat", "Anlagen.addon"):
                     assert width <= w and height <= h and any(pixels[3::4])
                     if ident >= 825:
                         z = list(depths(body))
+                        back_limit = 16
+                        if ident in (1322, 1323, 1324):
+                            side = LOTS[ident][0]
+                            check_paving(body, side, zoom, w, h, x, y)
+                            if ident == 1322:
+                                # The rear counter needs 66 px above its foot
+                                # plus the 40 px setback from the plaza centre.
+                                assert (y + 1) * (1 << zoom) > 66 + 40
+                            back_limit *= side
                         # Behind the anchor, roofs must still project onto the lot.
                         assert (
-                            -(8 * sum(LOTS[ident]) + 2) <= min(z) < 0 and max(z) <= 16
+                            -(8 * sum(LOTS[ident]) + 2) <= min(z) < 0 and max(z) <= back_limit
                         ), (
                             ident,
                             zoom,
@@ -588,7 +728,7 @@ for zoom in range(3):
 print("Ship hull depth and palette checks passed for all three zoom levels.")
 
 # The stock stand creates child 15 last. Check the original creation
-# method and every installed control handler used by the two new counters.
+# method and every installed control handler used by the counters and markets.
 assert view.read(0x4AA5F, 6) == bytes.fromhex("41b80f000000")
 panels = next(sec for sec in view.sections if sec["name"] == ".panels")
 for slot in (0xC8, 0xF0, 0x128, 0xE0, 0x120, 0x148):
@@ -616,20 +756,46 @@ for atlas in ("ToolGfx/fenster", "ToolGfx/fenster8", "Languages/Eng/ToolGfx/fens
 for suffix, side in (("", 30), ("8", 23)):
     texture = (game / f"ToolGfx/statusbaraddon{suffix}.tex").read_bytes()
     frames = art._frames(texture)
+    materials = set()
+    original = art._decode(frames[37], additional_sizes=((side, side),))[2]
+    for j in range(63, 69):
+        width, height, pixels = art._decode(frames[j], additional_sizes=((side, side),))
+        assert width == height == side
+        assert all(pixels[k] == original[k] for k in range(side*side)
+                   if k % side in (0, side-1) or k // side in (0, side-1))
+        materials.add(tuple(pixels))
+    assert len(materials) == 6
+    # Transparent parts must reveal common textured stone. A single
+    # repeated colour per scanline used to produce horizontal streaks.
+    exposed = [row for row in zip(*materials)]
+    varied = 0
+    for y in range(1, side-1):
+        values = {row[0] for row in exposed[y*side+1:(y+1)*side-1]
+                  if len(set(row)) == 1}
+        varied += len(values) >= 3
+    assert varied >= side // 4, (side, varied)
+    # A shadow from the hammer used to fill the lower right of every
+    # Plus plate. Check only stone visible through all six goods.
+    palette = art._palette(texture, 3)[1]
+    corner = range(side-1-side//4, side-1)
+    stone = [palette[row[0]][1] for y in corner for x in corner
+             if len(set(row := exposed[y*side+x])) == 1]
+    assert len(stone) >= side//2 and len(set(stone)) >= 3, (side, stone)
+    assert min(stone) >= 110, (side, stone)
     tiles = []
-    for i in [41 if suffix else 44, 61, 62]:
+    for i in [41 if suffix else 44, 61, 62, 69, 70]:
         assert struct.unpack_from("<HHH", art._parts(frames[i])["HEAD"]) == (
             side,
             side,
             4,
         )
         tiles.append(art._decode(frames[i], additional_sizes=((side, side),))[2])
-    assert tiles[1] != tiles[2]
+    assert len(set(map(tuple, tiles))) == 5
     for tile in tiles[1:]:
         assert -1 not in tile
         for n, color in enumerate(tile):
             if n % side in (0, side - 1) or n // side in (0, side - 1):
                 assert color == tiles[0][n]
 print(
-    "Food market positions, protected upkeep line and both native crop rims verified."
+    "Food market positions, protected upkeep line and crop and mineral rims verified."
 )

@@ -67,6 +67,7 @@ static u32 unlocks(void *job) {
 #include "household.h"
 #include "production.h"
 #include "residence.h"
+#include "construction_view.h"
 
 EXPORT iptr food_layout(void *v,uptr a,uptr b,uptr c) {
     iptr result=original(v,0x80be0,a,b,c);

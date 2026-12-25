@@ -35,6 +35,78 @@ def sidebar_stone(index, texture):
     return image.convert("RGBA")
 
 
+def connectors(access, frames, scale, nearest):
+    """Two or three goods join at the portrait centre. In the lower
+    half the arrow feeds the rail, and the studs lead to the products."""
+    arrow = frames[access["PROD_INLEFT"]]
+    aw, ah = struct.unpack_from("<HH", art._parts(arrow)["HEAD"])
+    body = art._decode(arrow, additional_sizes=((aw, ah),))[2]
+    shade, light, mid, groove = (nearest(arrow, c) for c in
+                                 ("37221d", "dbc498", "987365", "543c34"))
+    for mode in range(3):  # input, workshop output, farm output
+        for span in (110, 160):
+            width, height = scale(span + 8), scale((51, 25, 40)[mode])
+            pixels = [-1] * (width * height)
+            middle, rail = width // 2, height - 1 - scale(9) if mode else scale(26)
+            stud = height - 1 - scale(3) if mode else scale(3)
+            left, right = scale(4), width - 1 - scale(4)
+            columns = (left, right) if span == 110 else (left, middle, right)
+            for y in range(height):
+                for x in range(width):
+                    dx = min(abs(x - n) for n in columns)
+                    leg = min(stud, rail) <= y <= max(stud, rail)
+                    d = min(abs(y - rail) if left <= x <= right else 99,
+                            dx if leg else 99)
+                    if d <= 2:
+                        pixels[y*width+x] = groove if d == 0 else mid if d == 1 else shade
+                    if dx*dx + (y-stud)**2 <= scale(3)**2:
+                        r = dx*dx + (y-stud)**2
+                        pixels[y*width+x] = shade if r > scale(2)**2 else light if y < stud else mid
+            # Retain the native arrowhead. Shorten only the shaft where
+            # space is limited, especially below the workshop portrait.
+            top, bottom = (0, rail+1) if mode else (rail+1, height)
+            rows = bottom-top
+            for y in range(rows):
+                sy = y + ah - rows if rows >= scale(19) else y*ah//rows
+                for x in range(aw):
+                    colour = body[sy*aw+x]
+                    if colour >= 0:
+                        pixels[(top+y)*width + middle-aw//2+x] = colour
+            yield resized(arrow, width, height, pixels)
+
+
+def construction_frame(frame):
+    """Reuse the original price, maintenance and stone strips at both scales.
+    The top, rotation buttons and close button stay precisely where Anno puts them.
+    """
+    w, h, src = art._decode(frame, additional_sizes=((220, 466), (172, 364)))
+
+    def px(x):
+        return round(x * w / 220)
+
+    out = src.copy()
+    # Reflect blank bands of the very same panel. Keep its continuous bevel.
+    for y in range(px(211), px(412)):
+        step = px(31)
+        row = px(215) + min((y - px(215)) % (2 * step), (px(215) - y) % (2 * step))
+        out[y*w+px(5):y*w+px(215)] = src[row*w+px(5):row*w+px(215)]
+    for old, new in ((316, 309), (376, 343)):
+        out[px(new)*w:(px(new)+px(32))*w] = src[px(old)*w:(px(old)+px(32))*w]
+    return art._replace_body(frame, out, additional_sizes=((w, h),))
+
+
+def price_cell(frame):
+    """Native recessed field shortened to a two-digit quantity."""
+    w, h, src = art._decode(frame, additional_sizes=((220, 466), (172, 364)))
+    side = round(35 * w / 220)
+    height = round(25 * w / 220)
+    edge, top = round(205 * w / 220), round(319 * w / 220)
+    return resized(frame, side, height, [
+        src[(top + y)*w + edge - min(x, side - 1 - x)]
+        for y in range(height) for x in range(side)
+    ])
+
+
 def sprites(texture, access, frames, stone):
     # Leave the stock frame for farms, markets and taverns. The workshop
     # requires 15 more pixels above the portrait and 15 fewer below it.
@@ -67,6 +139,31 @@ def sprites(texture, access, frames, stone):
     ]
     yield "PLUS_HOURGLASS", [resized(source, gw, gh, glyph)]
 
+    yield "PLUS_JOIN", list(connectors(access, frames, scale, nearest))
+
+    # A gold plus to the left of the native arrow denotes optional feed.
+    # It belongs to the connector so an empty bin never greys it out.
+    arrow = frames[access["PROD_INLEFT"]]
+    aw, ah = struct.unpack_from("<HH", art._parts(arrow)["HEAD"])
+    src = art._decode(arrow, additional_sizes=((aw, ah),))[2]
+    fw = scale(36)
+    gold = [nearest(arrow, c) for c in ("40210d", "ed9d24", "ffe293")]
+    feed = [-1] * (fw*ah)
+    for y in range(ah):
+        feed[(y+1)*fw-aw:(y+1)*fw] = src[y*aw:(y+1)*aw]
+        for x in range(scale(15)):
+            dx, dy = abs(x - scale(7)), abs(y - ah//2)
+            if max(dx, dy) <= scale(6) and min(dx, dy) <= scale(2):
+                edge = max(dx, dy) == scale(6) or min(dx, dy) == scale(2)
+                feed[y*fw+x] = gold[0 if edge else 2 if y < ah//2 else 1]
+    yield "PLUS_FEED", [resized(arrow, fw, ah, feed)]
+
+    # Crop the plain end of the cost recess and reflect it about the clock.
+    cw, ch = scale(74), scale(23)
+    clock = [pixels[(scale(394) + y)*w + scale(161)-1 - min(x, cw-1-x)]
+             for y in range(ch) for x in range(cw)]
+    yield "PLUS_CYCLE", [resized(source, cw, ch, clock)]
+
     bar = frames[access["BALKENORANGE"]]
     bw, bh, raw = art._decode(bar, additional_sizes=((6, 48), (4, 38)))
     width, height = scale(4), scale(44)
@@ -88,7 +185,7 @@ def sprites(texture, access, frames, stone):
     # Keep one full native backdrop per stand. Moving only the lower
     # stone strip leaves the cost frame and the windmill at their own scale.
     from PIL import Image
-    from plus_art import cell, indexed
+    from plus_art import counter_image, indexed
 
     plate = frames[access["PLUS_FOOD_MARKET"]]
     image = art._decode(plate, additional_sizes=((w, h),))[2]
@@ -96,13 +193,13 @@ def sprites(texture, access, frames, stone):
         texture, struct.unpack_from("<H", art._parts(plate)["HEAD"], 4)[0]
     )[1]
     plates = []
-    for kind in (0, 1):
+    for kind in range(4):
         body = (
             image[: scale(300) * w]
             + image[scale(210) * w : scale(371) * w]
             + image[scale(300) * w :]
         )
-        model = cell("markets", kind, 0).copy()
+        model = counter_image(kind, 0).copy()
         model.thumbnail((scale(124), scale(127)), Image.Resampling.LANCZOS)
         left = scale(124) - model.width // 2
         top = scale(118) - model.height // 2
@@ -221,6 +318,9 @@ def retail_sprites(texture, access, frames, scale, stone):
         yield key, [reduce(frames[access["WARENICONS_BAUMATERIAL"] + i], size)
                     for i in range(4)] + [tile(g, size) for g in (73, 75, 92, 94, 95)]
 
+    yield "PLUS_PRICE", [price_cell(frames[access["INFOUNTERGRUND"]])]
+    yield "PLUS_BOARD_SMALL", [tile(70, 22)]
+    yield "PLUS_JOINERY", [tile(70, 27)]
     yield "PLUS_CIVIC", [tile(g, 27) for g in (75, 95, 72, 37, 73, 31, 90, 91)]
     yield "PLUS_SURVEY", [tile(g, 16) for g in (90, 91)] + [reduce(frames[access["PROUDUKTION_GOLDSTUECK"]], 16)]
     perishable = (
@@ -257,6 +357,10 @@ def retail_sprites(texture, access, frames, scale, stone):
 def add(index, texture, stone):
     access = dict(art._access(index))
     frames = art._frames(texture)
+    panel = frames[access["INFOUNTERGRUND"]]
+    if texture.count(panel) != 1:
+        raise ValueError("Unexpected construction backdrop")
+    texture = texture.replace(panel, construction_frame(panel))
     extra = bytearray()
     n = max(frames) + 1
     for name, group in sprites(texture, access, frames, stone):

@@ -39,9 +39,31 @@ def geometry(fields, ident):
     obj = fields[b"OBJECTPOS"]
     start = obj.index(b"CONPO2")
     old_len = struct.unpack_from("<H", obj, start + 6)[0]
-    if start + 8 + old_len != len(obj):
+    if start + 8 + old_len > len(obj):
         raise ValueError(f"Unexpected door data for {ident}")
     mask = b"".join(struct.pack("<I", r) for r in rows)
     return {b"HEAD": bytes(head), b"WALKMASK": mask, b"SHOTMASK": mask,
             b"OWNMASK": bytes(len(mask)), b"ENTRANCE": bytes(points),
-            b"OBJECTPOS": obj[:start+6] + struct.pack("<H", len(sockets)) + sockets}
+            b"OBJECTPOS": obj[:start+6] + struct.pack("<H", len(sockets)) + sockets + obj[start+8+old_len:]}
+
+
+def freight_edges(fields, ident):
+    """Open one walkable subcell per outside lane, keeping the model and worker origins."""
+    w, h = dimensions(ident)
+    head = bytearray(fields[b"HEAD"])
+    rows = [r for (r,) in struct.iter_unpack("<I", fields[b"WALKMASK"])]
+    for side, length in enumerate((w, h, w, h)):
+        head[32 + side] = (1 << length) - 1
+        for lane in range(length):
+            t = lane * 3 + 1
+            x, y = ((t, 0), (3 * w - 1, t), (t, 3 * h - 1), (0, t))[side]
+            rows[y] &= ~(1 << x)
+    # CONPO2 supplies the directional markers to View. Drop only that
+    # subrecord, retaining fire, height and water data on mines and piers.
+    obj = fields[b"OBJECTPOS"]
+    start = obj.index(b"CONPO2")
+    end = start + 8 + struct.unpack_from("<H", obj, start + 6)[0]
+    if end > len(obj):
+        raise ValueError(f"Truncated access markers for {ident}")
+    return {b"HEAD": bytes(head), b"WALKMASK": struct.pack(f"<{3*h}I", *rows),
+            b"OBJECTPOS": obj[:start] + obj[end:]}

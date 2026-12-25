@@ -1,7 +1,7 @@
 import { models, icons } from "./art"
 import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { marked } from "marked"
-import { ranks, goods, url, slug, goodPath, buildings, buildingPath, victory, discord } from "./game"
+import { maintenance, construction, hulls, ranks, goods, url, slug, goodPath, buildings, buildingPath, victory, discord } from "./game"
 
 export type Section = { title: string; id: string; source: string; md: string; html: string }
 export type Chapter = { key: string; title: string; summary: string; image: number; sections: Section[] }
@@ -82,6 +82,14 @@ function workshopTable(block: string, period: number) {
   )
 }
 const liveTables: Record<string, () => string> = {
+  "Building upkeep": () =>
+    table("Building upkeep | Buildings | Quantity | Schedule", [
+      [linkGood(75), maintenance.schools.join(", "), "1 t per building once Citizens arrive",
+        `Every ${maintenance.bookPeriod} minutes`],
+      ["Repairs", maintenance.civic.join(", "),
+        `1 t of ${linkGood(70)} and 1 t of ${linkGood(73)} per group of up to ${maintenance.group}`,
+        `Every ${maintenance.repairPeriod} minutes`],
+    ]),
   "Picker page": () =>
     table(
       "Picker page | Product | Buy | Sell",
@@ -97,7 +105,7 @@ const liveTables: Record<string, () => string> = {
         ),
       ]),
     ),
-  "Meat, fish & dairy": () =>
+  "Retail product": () =>
     table(
       "Product | Counter | Gold per tonne",
       markets.map((g) => [link(g.name, goodPath(g)), g.stand!, String(g.price)]),
@@ -132,6 +140,17 @@ const liveTables: Record<string, () => string> = {
             .join(", "),
         ]),
     ),
+  Construction: () =>
+    table(
+      "Construction | Wood | Planks | Nails | Cut stone | Glass | Furniture",
+      [1346, 1347, 1379, 1322, 1323, 1324, 1330, 1021, 2223].map((id) => {
+        const bill = construction.find((b) => b.id === id)!
+        return [bill.name, ...[42, 70, 73, 92, 94, 95].map((g) =>
+          String(bill.materials.find((m) => m.id === g)?.tons ?? 0))]
+      }),
+    ),
+  Vessel: () =>
+    table("Vessel | Planks | Nails", hulls.map((b) => [b.name, String(b.planks), String(b.nails)])),
   "New rank": () =>
     table(
       "New rank | Additional cost per house",

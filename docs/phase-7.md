@@ -2,7 +2,7 @@
 
 ## Outfitting
 
-The **Armed escort** world setting gives each starting player a second ship with two guns and empty holds. Shipyards retain their existing construction bills. The heavy weapons workshop competes with the swordsmith for charcoal and iron. Arm a vessel to put it on the naval supply system. Unarmed traders keep their entire load for delivery.
+The **Armed escort** world setting gives each starting player a second ship with two guns and empty holds. Shipyards charge [planks and nails for each hull](phase-5.md#construction-and-education). The heavy weapons workshop competes with the swordsmith for charcoal and iron. Arm a vessel to put it on the naval supply system. Unarmed traders keep their entire load for delivery.
 
 A new vessel starts with 24 volleys and 16 crew rations. One volley pays for all projectiles in a single firing cycle. One ration lasts 16.384 seconds of sailing. Anchored ships keep their provisions. When either supply reaches zero, the guns fall silent. Orders to sail, retreat and dock still work.
 

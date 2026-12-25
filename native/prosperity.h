@@ -1,4 +1,5 @@
 #pragma once
+#include "maintenance.h"
 /* Run once per simulation minute, after Anno has settled 15 receipts.
    Supplies are municipal expenses. Never synthesize a household delivery. */
 typedef struct {
@@ -34,9 +35,9 @@ static Census census(void *city) {
         for (; first != end; first++) {
             if (!*first || ptr(*first, 0x18) != city || !ptr(*first, 0x20))
                 continue;
-            u32 id = producer_id(*first);
-            c.schools += id == 1346 || id == 1347;
-            c.civic += id == 1321 || id == 1325 || id == 1330 || id == 1347 || id == 1379;
+            BuildingUpkeep upkeep = building_upkeep(producer_id(*first));
+            c.schools += upkeep.books;
+            c.civic += upkeep.repairs;
         }
     return c;
 }
@@ -47,12 +48,25 @@ static int issue(void *city, u32 good, u32 count) {
     *bin -= 256 * count;
     return 1;
 }
-static u32 subscriptions(void *city, Census c, u32 minute, u32 retry) {
+static u32 building_maintenance(void *city, Census c, u32 minute, u32 retry) {
     u32 missing = 0;
     /* Each failed invoice stays due, without accumulating arrears. */
     if (c.citizens &&
-        (!c.schools || ((minute % 4 == 0 || (retry & LEARNING)) && !issue(city, BOOKS, c.schools))))
+        (!c.schools || ((minute % SCHOOL_PERIOD == 0 || (retry & LEARNING)) && !issue(city, BOOKS, c.schools))))
         missing |= LEARNING;
+    if (c.civic && (minute % REPAIR_PERIOD == REPAIR_PERIOD - 1 || (retry & REPAIRS))) {
+        u32 n = repair_lots(c.civic);
+        if (repair_pairs(city) < n)
+            missing |= REPAIRS;
+        else {
+            issue(city, PLANKS, n);
+            issue(city, NAILS, n);
+        }
+    }
+    return missing;
+}
+static u32 population_supplies(void *city, Census c, u32 minute, u32 retry) {
+    u32 missing = 0;
     if (c.wealthy) {
         u32 lots = (c.wealthy + 199) / 200;
         if ((minute % 6 == 1 || (retry & FITTINGS)) && !issue(city, FURNITURE, lots))
@@ -65,16 +79,11 @@ static u32 subscriptions(void *city, Census c, u32 minute, u32 retry) {
     }
     if (c.nobles && (minute % 3 == 2 || (retry & IMPORTS)) && !issue(city, SPICES, (c.nobles + 149) / 150))
         missing |= IMPORTS;
-    if (c.civic && (minute % 6 == 5 || (retry & REPAIRS))) {
-        u32 n = (c.civic + 3) / 4;
-        if (*stock(city, PLANKS) < 256 * n || *stock(city, NAILS) < 256 * n)
-            missing |= REPAIRS;
-        else {
-            issue(city, PLANKS, n);
-            issue(city, NAILS, n);
-        }
-    }
     return missing;
+}
+static u32 subscriptions(void *city, Census c, u32 minute, u32 retry) {
+    u32 missing = building_maintenance(city, c, minute, retry);
+    return missing | population_supplies(city, c, minute, retry);
 }
 static int viable_player(void *world, void *owner) {
     void *node = ptr(owner, 0x2e8);
@@ -121,6 +130,7 @@ static void settle_minute(void *city, Campaign *p, Census c, int solvent) {
     p->aristocrats = smaller(c.nobles, 65535);
     p->coverage = c.residents ? 100 * c.fed / c.residents : 0;
     u32 charge = *(u32 *)((u8 *)city + 0x748) + *(u32 *)((u8 *)city + 0x74c);
+    charge += *last_avenue_cost(city);
     u32 imports = *(u32 *)((u8 *)city + 0x740) / 7, exports = *(u32 *)((u8 *)city + 0x744) / 7;
     /* Trade can supplement the shops but never replace them. */
     p->balance = solvent && p->receipts + smaller(exports, p->receipts / 2) > charge + imports;
@@ -144,6 +154,11 @@ static void civic_tick(void *city, u32 income) {
         return;
     if (p->pulse >= 180)
         p->pulse = 0;
+    close_shopping_minute(city);
+    u32 bill = avenue_cost(city);
+    *last_avenue_cost(city) = bill;
+    if (bill)
+        call(owner, 0xd8, bill);
     settle_minute(city, p, census(city), *(int *)((u8 *)owner + 0x98) >= 0);
     contest(p, owner);
 }

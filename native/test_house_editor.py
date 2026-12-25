@@ -58,7 +58,8 @@ with sync_playwright() as pw:
     p.uncheck("#before")
     p.click("#reset")
     for a in p.locator("figure button,#export").all():
-        with p.expect_download(timeout=3000) as d:
+        # The full suite exports after rendering all panels, often with Anno running.
+        with p.expect_download(timeout=10000) as d:
             a.click()
         data = d.value.path().read_bytes()
         if d.value.suggested_filename.endswith("json"):

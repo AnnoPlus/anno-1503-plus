@@ -115,7 +115,16 @@ impl Game {
         Ok((w, tick, cities))
     }
     fn city(&self, w: u64, island: u64, c: u64) -> Result<Sample> {
-        let data = self.read::<0x3320>(c)?;
+        self.inspect_city(w, island, c, |_, _| {})
+    }
+    fn inspect_city(
+        &self,
+        w: u64,
+        island: u64,
+        c: u64,
+        mut visit: impl FnMut((u16, u16), bool),
+    ) -> Result<Sample> {
+        let data = self.read::<0x33a0>(c)?;
         ensure!(
             ptr(&data, 0) == self.base + CITY && ptr(&data, 0x208) == c && ptr(&data, 32) == island,
             "Expired city"
@@ -133,9 +142,13 @@ impl Game {
             orders: port_orders(&data),
             sales: num(&data, 0x750),
             upkeep: num(&data, 0x748).saturating_add(num(&data, 0x74c)),
+            avenue_upkeep: num(&data, 0x339c),
+            civic_pulse: data[0x3394],
             capacity: num(&data, 0x768),
             ..Sample::empty()
         };
+        #[cfg(feature = "lab")]
+        s.lab.observe_campaign(&data);
         for (g, quantity) in s.stock.iter_mut().enumerate().skip(1) {
             *quantity = num(
                 &data,
@@ -186,7 +199,11 @@ impl Game {
                     if tier < 5 {
                         s.population[tier] += word(&house, 0x50) as u32;
                         if word(&house, 0x50) > 0 {
-                            s.hungry += u32::from(underfed(&house, &needs));
+                            let hungry = underfed(&house, &needs);
+                            s.hungry += u32::from(hungry);
+                            if word(&house, 0x50) >= 64 {
+                                visit((word(&house, 10), word(&house, 12)), hungry);
+                            }
                             if tier == 1 {
                                 s.settlers.observe(&house, &needs);
                             }
@@ -347,7 +364,8 @@ fn bins(id: u16, j: &[u8]) -> Bins {
         805 => (24, 18, 0, 0),
         807 | 819 => (9, 0, 0, 0),
         808 => (16, 0, 0, 0),
-        809 => (29, 40, 0, 0),
+        809 => (40, 0, 0, 0),
+        1060 => (29, 0, 40, 0),
         810 => (26, 0, 0, 0),
         811 => (13, 0, 0, 0),
         812 => (31, 0, 0, 0),
@@ -497,6 +515,11 @@ struct Diagnostics {
     elapsed_ms: u64,
     read_us: u64,
     workshops: Vec<Workshop>,
+    // Earlier recordings have no municipal data. Zero means measured and supplied.
+    #[serde(default)]
+    overdue: Option<u8>,
+    #[serde(default)]
+    coverage: Option<u8>,
 }
 
 #[cfg(feature = "lab")]
@@ -511,6 +534,12 @@ struct Workshop {
 
 #[cfg(feature = "lab")]
 impl Diagnostics {
+    fn observe_campaign(&mut self, data: &[u8; 0x33a0]) {
+        // Campaign.missed and Campaign.coverage in native/campaign.h
+        self.overdue = Some(data[0x3396]);
+        self.coverage = Some(data[0x3397]);
+    }
+
     fn observe(&mut self, id: u16, job: &[u8], b: &Bins) {
         if b[0].0 != 0 {
             let present =
@@ -537,6 +566,8 @@ struct Sample {
     stamp: u16,
     sales: u32,
     upkeep: u32,
+    avenue_upkeep: u32,
+    civic_pulse: u8,
     capacity: u32,
     population: [u32; 5],
     drinks: [u32; 3],
@@ -561,6 +592,8 @@ impl Sample {
             stamp: 0,
             sales: 0,
             upkeep: 0,
+            avenue_upkeep: 0,
+            civic_pulse: 0,
             capacity: 0,
             population: [0; 5],
             drinks: [0; 3],
@@ -676,10 +709,18 @@ impl History {
             hungry: s.hungry,
             buildings: s.buildings.clone(),
             capacity: s.capacity,
-            upkeep: s.upkeep,
+            upkeep: s.upkeep.saturating_add(s.avenue_upkeep),
             sales_rate: s.sales / 7,
             income,
-            expense: income.map(|_| s.upkeep / 15),
+            // The town pays for paved avenues once every fifteen pulses.
+            expense: income.map(|_| {
+                let bill = if s.civic_pulse.is_multiple_of(15) {
+                    s.avenue_upkeep
+                } else {
+                    0
+                };
+                (s.upkeep / 15).saturating_add(bill)
+            }),
             orders: s.orders.clone(),
             goods,
         };
@@ -689,6 +730,11 @@ impl History {
         Ok(())
     }
 }
+#[cfg(feature = "lab")]
+pub mod roads;
+#[cfg(feature = "lab")]
+pub mod shopping;
+
 pub fn run(root: &Path, limit: Option<u32>) -> Result<()> {
     let game = Game::open(root)?;
     game.world()
@@ -1015,11 +1061,14 @@ mod tests {
         after.current[26] = 2;
         after.sales = 119;
         after.upkeep = 112;
+        after.avenue_upkeep = 3;
+        after.civic_pulse = 15;
         let mut out = Vec::new();
         h.update(2000, after, &mut out).unwrap();
         let data: serde_json::Value = serde_json::from_slice(&out).unwrap();
         assert_eq!(data["income"], 15);
-        assert_eq!(data["expense"], 7);
+        assert_eq!(data["upkeep"], 115);
+        assert_eq!(data["expense"], 10);
         assert_eq!(data["goods"]["26"][3], 8);
         out.clear();
         let mut missed = Sample::empty();
@@ -1127,6 +1176,20 @@ mod tests {
             bins(1043, &job),
             [(59, 64), (60, 32), (0, 0), (13, 128), (67, 96), (0, 0)]
         );
+    }
+
+    #[cfg(feature = "lab")]
+    #[test]
+    fn lab_distinguishes_unmeasured_and_overdue_supplies() {
+        let mut lab: Diagnostics =
+            serde_json::from_str(r#"{"elapsed_ms":1,"read_us":2,"workshops":[]}"#).unwrap();
+        assert_eq!(lab.overdue, None);
+        let mut data = [0; 0x33a0];
+        lab.observe_campaign(&data);
+        assert_eq!(lab.overdue, Some(0));
+        data[0x3396..=0x3397].copy_from_slice(&[17, 91]);
+        lab.observe_campaign(&data);
+        assert_eq!((lab.overdue, lab.coverage), (Some(17), Some(91)));
     }
 
     #[cfg(feature = "lab")]

@@ -1,6 +1,8 @@
 #pragma once
+#include "maintenance.h"
+#include "district.h"
 /* Local production checks run only while the cargo page is selected.
-   Inspect bins and road adjacencies, never enqueue a test purchase. */
+   Inspect bins and road routes, never enqueue a test purchase. */
 static const char *freight_status(void *city, u32 good, u32 have, u32 keep, u32 room, u32 cap) {
     if (have + 256 > capacity(city))
         return "Full";
@@ -37,19 +39,7 @@ static const char *freight_status(void *city, u32 good, u32 have, u32 keep, u32 
             bin = local_yield(job, id, good);
         if (bin < 256)
             continue;
-        int connected = 0;
-        u32 width = word(island, 12), height = word(island, 14);
-        if (width > 256 || height > 256)
-            return 0;
-        for (int dy = -1; dy <= 5; dy++)
-            for (int dx = -1; dx <= 5; dx++) {
-                u32 x = word(job, 10) + dx - word(island, 8), y = word(job, 12) + dy - word(island, 10);
-                if (x >= width || y >= height)
-                    continue;
-                u32 tile = word(ptr(island, 16), 8 * (x + width * y));
-                connected |= tile >= 2500 && tile <= 2535;
-            }
-        if (!connected)
+        if (missing_road(job, id))
             return "Road";
         if (bin >= 4 * 256)
             return "Pickup";
@@ -72,7 +62,8 @@ static void draw_survey(void *v, void *hub, void *city) {
         u32 kind = deposit(city, 1054, x, y) ? 0 : deposit(city, 1056, x, y) ? 1 : 2;
         if (j == 13) {
             reading(v, SURVEY_FIRST + j, 39 + 19 * (j % 9), 604 + 17 * (j / 9), 16,
-                    resource(v, "PLUS_SURVEY") + 2, "Market hall");
+                    resource(v, "PLUS_SURVEY") + 2, mineral_region(island) == CLAY_RICH ?
+                    "Clay lowlands" : mineral_region(island) == STONE_RICH ? "Stone belt" : "Mixed deposits");
         } else if (kind != 2) {
             char tip[52];
             char *end = decimal(append(tip, kind ? "Stone  " : "Clay  "), x);
@@ -80,6 +71,26 @@ static void draw_survey(void *v, void *hub, void *city) {
             reading(v, SURVEY_FIRST + j, 39 + 19 * (j % 9), 604 + 17 * (j / 9), 16,
                     resource(v, "PLUS_SURVEY") + kind, tip);
         }
+    }
+    label(v, LIMIT_FIRST + 2, 0, 657, 240, "District census");
+}
+static void district_row(void *v, DistrictCounts d) {
+    port_amount(v, 0, "Homes", d.homes, "Occupied homes within 24 tiles");
+    port_amount(v, 1, "People", d.people, "Residents within 24 tiles");
+    port_amount(v, 2, "Fed %", d.people ? 100 * d.fed / d.people : 0,
+                "Residents meeting food and variety targets");
+    label(v, LIMIT_FIRST + 2, 0, 657, 240, "Local shopping");
+}
+static void shopping_row(void *v, Shopping r) {
+    if (r.state != RECORDED) {
+        label(v, LIMIT_FIRST + 3, 0, 619, 240,
+              r.state == OVERFLOWED ? "Too many orders" : "Counting orders...");
+    } else {
+        if (r.busiest)
+            reading(v, GOODS_TAB, 9, 609, 40, offer_icon(v, r.busiest, 0), "Most filled orders");
+        port_amount(v, 0, "Filled", r.filled, "Full food orders at nearby stands last minute");
+        port_amount(v, 1, "Short", r.shortfall, "Partial or refused food orders last minute");
+        port_amount(v, 2, "Home", r.home, "Food deliveries to nearby homes last minute");
     }
     label(v, LIMIT_FIRST + 2, 0, 657, 240, "Market sales");
 }
@@ -99,7 +110,7 @@ static void civic_row(void *v, void *city, Campaign *p) {
             if (i == 3)
                 tonnes += *stock(city, 34) / 256;
             if (i == 4)
-                tonnes = smaller(tonnes, *stock(city, PLANKS) / 256);
+                tonnes = repair_pairs(city);
             char buf[16];
             decimal(buf, tonnes);
             label(v, LIMIT_FIRST + 3 + i, x - 6, 635, 39, buf);
@@ -110,6 +121,14 @@ static void civic_row(void *v, void *city, Campaign *p) {
 static void ledger(void *v, void *hub, u32 selection) {
     void *city = ptr(hub, 0x18);
     Campaign *p = campaign(city);
+    if (selection == 248) {
+        shopping_row(v, shopping_report(city, hub, 0));
+        return;
+    }
+    if (selection == 249) {
+        district_row(v, district_census(city, hub));
+        return;
+    }
     if (selection == 250) {
         draw_survey(v, hub, city);
         return;

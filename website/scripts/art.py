@@ -16,7 +16,11 @@ out = site / ".generated/art.json"
 
 
 def export(rules, models, goods):
-    products = [g["id"] for g in rules["goods"] if g.get("picker") or g["id"] in goods or g["id"] in (24, 25, 26, 40, 45)]
+    products = [
+        g["id"]
+        for g in rules["goods"]
+        if g.get("picker") or g["id"] in goods or g["id"] == 29 or g["id"] in art.STAPLES
+    ]
     # Chicken farm 1043 shares the older model 1040 in the installed game.
     aliases = {model: building for building, model in models.items()}
     buildings = [aliases.get(i, i) for i in art.BUILDINGS]
@@ -37,7 +41,7 @@ def export(rules, models, goods):
     manifest = dict(rebuilt=REBUILT, anchors=anchors, animated=[aliases.get(i,i) for i in art.CYCLES], buildings=buildings, products=products, stands=art.STANDS,
                     plots=list(art.PLOTS), sheets=[s.stem for s in sheets])
     # Cache only successful exports. A clean build never needs local game files.
-    inputs = [*sheets, Path(__file__), native / "plus_art.py", native / "footprints.h", native / "footprints.py", native / "farms.py",
+    inputs = [*sheets, Path(__file__), native / "plus_art.py", native / "market_ground.py", native / "footprints.h", native / "footprints.py", native / "farms.py",
               native / "cargo.py", site / "scripts/export.py"]
     if out.exists() and out.stat().st_mtime_ns > max(p.stat().st_mtime_ns for p in inputs):
         prev = json.loads(out.read_text())

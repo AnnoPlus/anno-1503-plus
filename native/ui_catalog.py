@@ -11,6 +11,7 @@ import tempfile
 from pathlib import Path
 
 import cargo
+from construction import BILLS
 import farms
 import house_preview
 import plus_art
@@ -78,8 +79,13 @@ def record(archive):
     for i in (1043, 1040):
         for straw in (0, 1):
             requests["P", i, straw] = []
+    for i in (*BILLS, 1048, 2500, 2520):
+        record = entry_fields(archive._entries[i])
+        head = record[b"HEAD"]
+        upkeep = struct.unpack_from("<H", record[b"PROD3"], 2)[0]
+        requests["J", i, upkeep] = [head[j] for j in (5, 4, 3, 6)] + [struct.unpack_from("<H", head, 8)[0]]
     requests["T", 0, 0] = []
-    for stand in range(2):
+    for stand in range(4):
         requests["S", stand, 0] = []
     for kind, ids in (("H", [501, 520, 540, 560, 580]), ("M", [1301, 1303, 1305])):
         for i in ids:
@@ -94,7 +100,7 @@ def record(archive):
     for (kind, i, enabled), args in list(requests.items()):
         if kind == "H":
             requests["D", i, enabled] = args
-    for page in "LIAFBCVQR":
+    for page in "LIAFBCVQRNU":
         requests[page, 1301, 1] = requests["M", 1301, 1]
     for page, count in enumerate([9, 4, 13, 13, 10, 7, 4, 9, 1]):
         for n in range(count):
@@ -414,6 +420,46 @@ class View:
         )
 
 
+def bill_preview(cat, archive, i, rows):
+    name = cat.name(i)
+    header = entry_fields(archive._entries[i])[b"HEAD"]
+    extra = BILLS.get(i, (0,) * 6)[1:]
+    levels = [header[j] for j in (5, 4, 3, 6)] + list(extra)
+    expected = [n for n in levels if n]
+    # The five extra stock slots are not in the same order as home upgrades.
+    layout = [("PLUS_COST", n) for n in range(4)] + [("PLUS_JOINERY", 0)] + [
+        ("PLUS_COST", n) for n in (4, 6, 7, 8)
+    ]
+    icons = [key for key, n in zip(layout, levels) if n]
+    try:
+        model = archive.sprite(i, zoom=1)
+    except (KeyError, ValueError):
+        model = None
+    if model:
+        model.thumbnail((134, 134))
+    for v in cat.scene("Construction", "Building costs", f"{name} · {i}", "construction_view.h · construction.def"):
+        v.sprite("INFOUNTERGRUND", 18, 48, solid=False)
+        v.text(name, 33, 63, 190, 20, fit=True)
+        if model:
+            v.image(f"bill/{i}", model, 128 - model.width//2, 173 - model.height//2)
+        numbers, goods = [], []
+        for row in rows:
+            _, left, top, width, height, key, index, label, *_ = row
+            x, y, w, h, n = map(int, (left, top, width, height, index))
+            if y < 309 and label:
+                numbers.append(int(label))
+            if y < 309 and key and key != "PLUS_PRICE":
+                goods.append((key, n))
+            if (y >= 421 and x + w > 180) or y + h > 466:
+                cat.fail("Construction bill covers cancel or leaves the stone panel")
+            if label:
+                v.text(label, x + 18, y + 48, w, h, check=True, fit=True)
+            elif key:
+                v.sprite(key, x + 18, y + 48, n, key, solid=key != "PLUS_PRICE")
+        if numbers != expected or goods != icons:
+            cat.fail(f"Inconsistent material bill for {i}")
+
+
 def building_views(cat, archive, records):
     groups = (cat.game / "Data/BGruppen.dat").read_text("cp1252", errors="replace")
     homes = re.split(r"BGruppeNr:\s+", groups)[1:6]
@@ -421,6 +467,9 @@ def building_views(cat, archive, records):
         if kind == "W":
             continue
         shot = None
+        if kind == "J":
+            bill_preview(cat, archive, i, rows)
+            continue
         if kind == "S":
             stand_preview.draw(cat, i, rows)
             continue
@@ -475,8 +524,8 @@ def building_views(cat, archive, records):
             source = "residence.h · Anlagen.addon · BGruppen.dat"
             if kind == "D":
                 name += " · Food details"
-            elif kind in "LIAFBCVQR":
-                name += {"L": " · Domestic supplies", "I": " · Cargo", "A": " · Accounts", "F": " · Fleet", "B": " · Payments", "C": " · Supplies", "V": " · Prosperity", "Q": " · Victory", "R": " · Minerals"}[kind]
+            elif kind in "LIAFBCVQRNU":
+                name += {"L": " · Domestic supplies", "I": " · Cargo", "A": " · Accounts", "F": " · Fleet", "B": " · Payments", "C": " · Supplies", "V": " · Prosperity", "Q": " · Victory", "R": " · Minerals", "N": " · District", "U": " · Shopping"}[kind]
             elif not enabled:
                 shot = {501: "home-0", 1301: "hall-1"}.get(i)
         for v in cat.scene("Buildings", title, name, source, shot):
@@ -591,8 +640,8 @@ def draw_home(v, group, full, rank, detail):
 def draw_widgets(v, rows, kind):
     expected = []
     rendered = []
-    arrows = rates = clocks = bars = 0
-    arrow_sizes = set()
+    connectors = {}
+    quantities = intervals = clocks = bars = inputs = outputs = 0
     stock_boxes, arrow_boxes = [], []
     outputs = 0
     for row in rows:
@@ -601,6 +650,7 @@ def draw_widgets(v, rows, kind):
             continue
         if row[0] == "flow":
             expected = [int(g) for g in row[1:] if g != "0"]
+            inputs = sum(g != "0" for g in row[1:4])
             outputs = sum(g != "0" for g in row[4:])
             continue
         _, left, y, width, height, key, index, label, tip, product, direction = row
@@ -613,6 +663,8 @@ def draw_widgets(v, rows, kind):
             int(product),
             int(direction),
         )
+        if kind == "M" and key in ("PLUS_MASONRY", "PLUS_BOARD_SMALL") and int(y) < 524:
+            v.cat.fail("Hall ledger clips the upgrade bill")
         if kind in ("H", "D"):
             if label:
                 stand_preview.stamp(v, label, x + w / 2, top + h / 2, w, "MainSmall")
@@ -633,11 +685,16 @@ def draw_widgets(v, rows, kind):
             timer = ":" in label
             if kind in ("P", "T") and "." in label:
                 v.cat.fail("Fractional stock or rate")
-            v.text(label, x, top, w, h, check=timer, fit=kind == "M")
+            tonnes = label.endswith(" t")
+            v.text(label, x, top, w, h, check=timer or tonnes, fit=kind == "M")
+            if tonnes:
+                if not re.fullmatch(r"[1-9][0-9]* t", label):
+                    v.cat.fail("Invalid cycle quantity")
+                quantities += 1
             if timer and kind != "M":
                 if tip or not re.fullmatch(r"[0-9]+:[0-5][0-9]", label):
                     v.cat.fail("Unexpected rate or tooltip")
-                rates += 1
+                intervals += 1
         elif g:
             rendered.append(g)
             stock_boxes.append((x, top, 50, 50))
@@ -649,23 +706,37 @@ def draw_widgets(v, rows, kind):
                 v.good(g, x, top)
             if not key:
                 v.text("3", x + 1, top + 32, 15, 17)
-        elif arrow:
-            arrows += 1
-            arrow_sizes.add((arrow, w, h))
+        elif key in ("PROD_INLEFT", "PLUS_JOIN", "PLUS_FEED"):
+            output = top > 200
+            count = outputs if output else inputs
+            optional = not output and any(r[5] == "PLUS_FEED" for r in rows if r[0] == "widget")
+            if optional:
+                required = (key, 0, 36 if key == "PLUS_FEED" else 20, 32)
+                if key == "PLUS_JOIN":
+                    v.cat.fail("Optional input on mandatory rail")
+                connectors[output] = connectors.get(output, 0) + 1
+            else:
+                if count > 1:
+                    variant = count - 2 + ((4 if not inputs else 2) if output else 0)
+                    required = "PLUS_JOIN", variant, (118 if count == 2 else 168), (
+                        (25 if inputs else 40) if output else 51)
+                else:
+                    required = "PROD_INLEFT", int(not inputs), 20, 32 if inputs else 47
+                if x + w // 2 != 124 or output in connectors:
+                    v.cat.fail("Off-centre or duplicate production connector")
+                connectors[output] = count
+            if (key, n, w, h) != required:
+                v.cat.fail("Incorrect production connector")
             arrow_boxes.append((x, top, w, h))
-            if (key, n, w, h) != (
-                "PROD_INLEFT",
-                arrow - 1,
-                20,
-                32 if arrow == 1 else 47,
-            ):
-                v.cat.fail("Wrong arrow texture or dimensions")
-            v.sprite("PROD_INLEFT", x, top, n, "Flow arrow", solid=False)
+            label = "Optional supplement" if key == "PLUS_FEED" else "Flow arrow"
+            v.sprite(key, x, top, n, label, solid=False)
+        elif key == "PLUS_CYCLE":
+            v.sprite(key, x, top, solid=False)
         elif key == "PLUS_PROGRESS":
             v.sprite(key, x, top, n, "Progress", solid=False)
             bars += 1
         elif key == "PLUS_HOURGLASS":
-            v.sprite(key, x, top, n, "Time per tonne")
+            v.sprite(key, x, top, n, "Cycle time")
             clocks += 1
         elif key:
             v.sprite(key, x, top, n, tip or key, compare=not tip.startswith("Upgrade"))
@@ -688,12 +759,11 @@ def draw_widgets(v, rows, kind):
             l, t, r, bottom2 = bounds(b)
             if min(right, r) > max(x, l) and min(bottom, bottom2) > max(y, t):
                 v.cat.fail("Stock icon covers a production arrow")
-    if (
-        not (arrows == rates == clocks == len(expected))
-        or bars != outputs
-        or len(arrow_sizes) > 1
+    if expected and (
+        intervals != 1 or clocks != 1 or quantities != len(expected)
+        or bars != outputs or sum(connectors.values()) != len(expected)
     ):
-        v.cat.fail("Missing or duplicated arrow or rate")
+        v.cat.fail("Missing or duplicated connector, quantity or shared clock")
     if sorted(expected) != sorted(rendered):
         v.cat.fail("Missing or duplicated product button")
 
@@ -701,7 +771,8 @@ def draw_widgets(v, rows, kind):
 def construction(cat):
     view = farms.PE((cat.game / "View.dll").read_bytes())
     public = struct.unpack("<32Q", view.read(0xCB140, 256))
-    for menu, ids in {**farms.MENUS, "DIVERSES": public}.items():
+    squares = struct.unpack("<12Q", view.read(0xCB860, 96))
+    for menu, ids in {**farms.MENUS, "DIVERSES": public, "WEG": squares}.items():
         if len(ids) > (32 if menu in ("DIVERSES", farms.WORKSHOP) else 28) or len(ids) % 4:
             raise ValueError(f"Invalid construction grid size for {menu}")
         title = {
@@ -709,6 +780,7 @@ def construction(cat):
             farms.WORKSHOP: "Workshops",
             farms.MINES: "Mines",
             "DIVERSES": "Public buildings",
+            "WEG": "Squares and streets",
         }[menu]
         for n, state in enumerate(("Available", "Pressed", "Locked")):
             shot = title.lower().replace(" ", "-") if n == 0 else None
@@ -716,7 +788,7 @@ def construction(cat):
                 "Construction",
                 title,
                 title + " · " + state,
-                ("View.dll" if menu == "DIVERSES" else "farms.MENUS")
+                ("farms.MENUS" if menu in farms.MENUS else "View.dll")
                 + " · THUMBNAIL"
                 + menu,
                 shot,
@@ -1015,7 +1087,7 @@ def models(cat, archive):
     for i in (*plus_art.BUILDINGS, *plus_art.PLOTS, *plus_art.STANDS):
         fields = entry_fields(archive._entries[i])
         model = fields[b"HAEUSER"]
-        ((_, start, stop),) = _chunks(model, 0, len(model))
+        (_, start, stop), *_ = _chunks(model, 0, len(model))
         tables = {
             struct.unpack_from("<I", model, a + 16)[0]: a + 24
             for tag, a, b in _chunks(model, start + 32, stop)
@@ -1200,6 +1272,7 @@ def build(cat, stock=None, art_cache=None):
     return {
         "mode": "Source textures" if stock else "Installed textures",
         "pages": list(cat.pages.values()),
+        "goods": cat.goods,
         "assets": cat.assets,
         "checks": cat.checked,
         "errors": cat.errors,

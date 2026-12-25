@@ -7,9 +7,13 @@ use anyhow::{Context, Result};
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
     let command = args.next().unwrap_or_else(|| "play".into());
+    if matches!(command.as_str(), "--version" | "-V") {
+        println!("Anno 1503 Plus v{}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     if matches!(command.as_str(), "help" | "-h" | "--help") {
         println!(
-            "Anno 1503 Plus\n  setup | uninstall | check | play | ui | serve | preview [CODE] | install CODE | verify CODE | remove CODE\nSet ANNO1503_DIR to override Steam detection."
+            "Anno 1503 Plus\n  --version | setup | uninstall | check | play | ui | serve | preview [CODE] | install CODE | verify CODE | remove CODE\nSet ANNO1503_DIR to override Steam detection."
         );
         #[cfg(target_os = "linux")]
         println!("  economy [simulation-seconds] | report [recording.jsonl]");
@@ -20,6 +24,19 @@ fn main() -> Result<()> {
         return economy::report(args.next().map(Into::into));
     }
     let root = install::locate()?;
+    #[cfg(all(target_os = "linux", feature = "lab"))]
+    if command == "shopping" {
+        let index = args.next().context("Expected an island number")?.parse()?;
+        let minutes = args
+            .next()
+            .context("Expected a duration in game minutes")?
+            .parse()?;
+        return economy::shopping::audit(&root, index, minutes);
+    }
+    #[cfg(all(target_os = "linux", feature = "lab"))]
+    if command == "roads" {
+        return economy::roads::audit(&root);
+    }
     #[cfg(target_os = "linux")]
     if command == "economy" {
         return economy::run(&root, args.next().map(|n| n.parse()).transpose()?);

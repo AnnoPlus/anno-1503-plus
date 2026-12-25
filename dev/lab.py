@@ -223,7 +223,7 @@ class Run:
         )
         if driver:
             title = driver.checkpoint(case)
-            self.add("pass", "Saved at regular speed", title, "checkpoint.txt")
+            self.add("pass", "Saved with F5 selected", title, "checkpoint.txt")
             driver.finish()
             self.add("pass", "Returned to the test profile", title)
 
@@ -250,6 +250,10 @@ def main():
         "--delta", nargs=2, type=int, action="append", default=[],
         metavar=("GOOD_ID", "GOLD_PER_TON"),
     )
+    shopping = modes.add_parser("shopping", help="Count food orders and home receipts for complete game minutes")
+    shopping.add_argument("minutes", type=int)
+    shopping.add_argument("--island", type=int, default=0)
+    modes.add_parser("roads", help="Compare current entrances with any-edge road access in an open solo game")
     record = modes.add_parser("record", help="Read-only capture of an open solo game")
     record.add_argument("seconds", type=int)
     live = modes.add_parser(
@@ -276,6 +280,12 @@ def main():
         help="Omit to restore an interrupted trial",
     )
     args = parser.parse_args()
+    if args.mode == "shopping":
+        sp.run(BUILD, check=True)
+        return sp.call([BINARY, "shopping", str(args.island), str(args.minutes)])
+    if args.mode == "roads":
+        sp.run(BUILD, check=True)
+        return sp.call([BINARY, "roads"])
     if args.mode == "margins":
         from margins import price_changes, report
 

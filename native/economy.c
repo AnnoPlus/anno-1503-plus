@@ -72,7 +72,7 @@ __asm__(".text\n.globl city_init,save_local,load_local,load_fraction\n"
         "xorps %xmm0,%xmm0\nmovups %xmm0,0x3260(%rdi)\nmovups %xmm0,0x3270(%rdi)\n"
         "movups %xmm0,0x3280(%rdi)\nmovups %xmm0,0x3290(%rdi)\n"
         "movups %xmm0,0x32a0(%rdi)\nmovups %xmm0,0x32b0(%rdi)\nmovups %xmm0,0x32c0(%rdi)\nmovups %xmm0,0x32d0(%rdi)\nmovups %xmm0,0x32e0(%rdi)\nmovups %xmm0,0x32f0(%rdi)\nmovups %xmm0,0x3300(%rdi)\nmovups %xmm0,0x3310(%rdi)\n"
-        "movups %xmm0,0x3320(%rdi)\nmovups %xmm0,0x3330(%rdi)\nmovups %xmm0,0x3340(%rdi)\nmovups %xmm0,0x3350(%rdi)\nmovups %xmm0,0x3360(%rdi)\nmovups %xmm0,0x3370(%rdi)\nmovups %xmm0,0x3380(%rdi)\nmovups %xmm0,0x3390(%rdi)\nretq\n"
+        "movups %xmm0,0x3320(%rdi)\nmovups %xmm0,0x3330(%rdi)\nmovups %xmm0,0x3340(%rdi)\nmovups %xmm0,0x3350(%rdi)\nmovups %xmm0,0x3360(%rdi)\nmovups %xmm0,0x3370(%rdi)\nmovups %xmm0,0x3380(%rdi)\nmovups %xmm0,0x3390(%rdi)\nmovups %xmm0,0x33a0(%rdi)\nretq\n"
         "save_local:\nmovq %rcx,0x58(%rsp)\ncmpl $29,%edi\njb 3f\nmovl 0x32ac(%r15,%rdi,4),%r10d\njmp 4f\n3:\n"
         "movl 0x3260(%r15,%rdi,4),%r10d\n"
         "cmpl $26,%edi\njae 4f\nmovl %edi,%r11d\ncmpl $14,%edi\njb 6f\n"
@@ -106,6 +106,7 @@ u32 evaluate(const void *h, u32 mask, u32 promotion) {
     if (!unmet(ptr(h, 0x18), d.tier)) return rating;
     return promotion ? 0 : smaller(rating, 104);
 }
+static u32 unlock_mask(void *h);
 #include "growth.h"
 static Method original(void *h, u32 rva) { return (Method)((uptr)ptr(h, 0) - 0xf9ee8 + rva); }
 /* Stock scenarios initialize each alternative as a separate ration, but
@@ -125,11 +126,10 @@ static int opening_growth(void *h, u32 mask, u32 now, int growth) {
     return 0;
 }
 EXPORT int growth_tick(void *h, u32 mask, u32 now) {
-    int growth = (signed char)original(h, 0x88380)(h, mask, 0, 0);
+    int growth = assess_home(h, mask, 0);
     return opening_growth(h, mask, now, growth);
 }
-static u32 unlock_mask(void *h) {
-    void *owner = ptr(h, 0x18);
+static u32 city_unlock_mask(void *owner) {
     if (!owner)
         return 0;
     void *profile = (void *)call(owner, 0x40, 0);
@@ -139,6 +139,7 @@ static u32 unlock_mask(void *h) {
     ((Method)ptr(ptr(profile, 0), 0x98))(profile, 0x21, (uptr)value, 0);
     return (u32)value[1];
 }
+static u32 unlock_mask(void *h) { return city_unlock_mask(ptr(h, 0x18)); }
 
 /* Only the automatic tick uses this entry. The stock city check at the
    end of 881b0 includes pending costs and the construction reserve. */
@@ -239,6 +240,27 @@ static u32 collect_coop(void *job, u32 good, u32 qty) {
 }
 static u32 offer_lots(void *job, u32 id, u32 good) {
     return ready(job, good, local_yield(job, id, good)) & ~255u;
+}
+/* Keep the pathfinder's travel order as the tie breaker. The native
+   score of 128 ends the scan early. Only allow that for a full producer
+   with less than one tonne in town. Leave raw inputs for local processors
+   until the bin is three quarters full, except when the town runs short. */
+static u32 pickup_rank(u32 good, u32 have, u32 qty, u32 size) {
+    if (!good || qty < 256 || !size || size > 65535)
+        return 0;
+    u32 fill = smaller(size, qty);
+    if (good <= BREAD && have >= 2 * 256) {
+        u32 reserve = size * 3 / 4;
+        if (fill <= reserve)
+            return 0;
+        fill -= reserve;
+        size -= reserve;
+    }
+    u32 urgency = have < 256 ? 32 : have < 2 * 256 ? 24 : have < 5 * 256 ? 12 : 0;
+    return 1 + 95 * fill / size + urgency;
+}
+EXPORT iptr cart_priority(void *def, u32 good, u32 have, u32 qty) {
+    return pickup_rank(good, have, qty, control(def, 0x188, 0));
 }
 EXPORT iptr cart_good(void *def, void *job) {
     u32 id = control(def, 0x88, 0);
@@ -393,25 +415,37 @@ EXPORT iptr cargo_send(void *city, u32 g, u32 quantity, uptr flags) {
 
 /* The six ship buttons (122..127) list three traders and three warships
    in increasing size. Leave repairs and existing queues alone. */
-static u32 hull_nails(u32 action) {
-    return action >= 122 && action <= 127 ? (1 + (action - 122) % 3) * 256 : 0;
+typedef struct { u8 planks, nails; } Hull;
+static Hull hull_bill(u32 action) {
+    switch (action) {
+#define HULL(id, p, n) case id: return (Hull){p, n};
+#include "hulls.def"
+#undef HULL
+    default: return (Hull){0};
+    }
+}
+static int hull_ready(void *city, Hull b) {
+    return city && *stock(city, PLANKS) >= 256u * b.planks &&
+           *stock(city, NAILS) >= 256u * b.nails;
 }
 static Method yard_method(void *yard, u32 rva) {
     return (Method)((uptr)ptr(yard, 0) - 0xf97c8 + rva);
 }
 EXPORT iptr can_launch(void *yard, u32 action, u32 guns, uptr flags) {
     void *city = ptr(yard, 0x18);
-    return city && *stock(city, NAILS) >= hull_nails(action) &&
+    return hull_ready(city, hull_bill(action)) &&
            yard_method(yard, 0x87380)(yard, action, guns, flags);
 }
 EXPORT iptr commission(void *yard, u32 action, u32 guns, uptr flags) {
     void *city = ptr(yard, 0x18);
-    u32 nails = hull_nails(action);
-    if (!city || *stock(city, NAILS) < nails)
+    Hull bill = hull_bill(action);
+    if (!hull_ready(city, bill))
         return 0;
     iptr order = yard_method(yard, 0x874f0)(yard, action, guns, flags);
-    if (order)
-        *stock(city, NAILS) -= nails;
+    if (order) {
+        *stock(city, PLANKS) -= 256u * bill.planks;
+        *stock(city, NAILS) -= 256u * bill.nails;
+    }
     return order;
 }
 
@@ -631,6 +665,7 @@ EXPORT u32 household_tick(u8 *h, u32 mask) {
        nearby stocked stand can keep up with decay during the walk. */
     return d.target && d.rating < 132 ? smaller(minimum, 101) : minimum;
 }
+#include "roads.h"
 #include "agriculture_ai.h"
 #include "prosperity.h"
 EXPORT u32 city_tick(void *city, const u8 *prices, u32 climate, u32 level) {
@@ -651,8 +686,7 @@ EXPORT u32 city_tick(void *city, const u8 *prices, u32 climate, u32 level) {
         *sold = 0;
     }
     if (crosses(word(city, 0xe), BATCH_PERIOD, 2000)) {
-        if (crosses(word(city, 0xe), 65536, 2000))
-            plan_agriculture(city);
+        plan_agriculture(city);
         for (u32 j = 0; j < PERISHABLE; j++) {
             book->previous[j] = book->current[j];
             book->current[j] = 0;
@@ -739,7 +773,7 @@ EXPORT int choose(void *h, void *market, u32 *out) {
     if (first == GRAIN || (first == GAME && control(market, 0x148, 1) == BEEF))
         return -1; /* Processing orders never generate a second retail order. */
     u32 kind = market_kind(market);
-    if (kind >= FOOD_COUNTERS)
+    if (kind >= RETAIL_KINDS)
         return (int)original(h, 0x88b10)(h, (uptr)market, (uptr)out, 0);
     if (!control(market, 0x190, 142))
         return -1;
@@ -752,8 +786,8 @@ EXPORT int choose(void *h, void *market, u32 *out) {
     u32 wanted = demand(d, t);
     int best = -1;
     u32 merit = 0;
-    for (u32 j = 0; j < COUNTER_SIZE; j++) {
-        u32 g = menu[kind][j].good;
+    for (u32 j = 0; j < offer_count(kind); j++) {
+        u32 g = market_offer(kind, j).good;
         if ((blocked_sales(market) & BIT(j)) || (g != SALT && !staple(g)))
             continue;
         u32 i = n[3 + g];

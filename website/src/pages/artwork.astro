@@ -2,9 +2,11 @@
 import Shell from "../components/Shell.astro"
 import Sprite from "../components/Sprite.astro"
 import Panels from "../components/Panels.astro"
-import { url } from "../lib/game"
+import { buildings, buildingPath, hulls, url } from "../lib/game"
 import { art, local, gallery, sheetURL } from "../lib/art"
 import { Download, ArrowRight } from "lucide-astro"
+
+const originalModels = buildings.filter((b) => !art.buildings.includes(b.id))
 ---
 
 <Shell
@@ -41,6 +43,7 @@ import { Download, ArrowRight } from "lucide-astro"
               <a href={item.href} aria-label={"Guide to " + item.name}>
                 {g.key === "markets"
                   ? "Prices"
+                  : g.key === "education" ? "Footprints"
                   : g.key === "products"
                     ? "Uses"
                     : g.key === "fields"
@@ -73,9 +76,22 @@ import { Download, ArrowRight } from "lucide-astro"
           </a>
         ))}
       </div>
+      <h3>Original Anno models</h3>
+      <p>
+        {buildings.length - originalModels.length} of {buildings.length} production buildings use the
+        same four views in Plus and this guide. The forester’s hut, fishing hut and ships keep their
+        original models in the game. The handbook shows independent illustrations for those buildings.
+      </p>
+      <details>
+        <summary>Production buildings with original models ({originalModels.length}) and shipyard hulls ({hulls.length})</summary>
+        <div class="sources">
+          {originalModels.map((b) => <a href={buildingPath(b)}>{b.name}</a>)}
+        </div>
+        <p>{hulls.map((h) => h.name).join(" · ")}</p>
+      </details>
       <h3 id="handbook">Handbook illustrations</h3>
       <p>
-        For goods and buildings from the original game, the public guide uses new illustrations.
+        These illustrations help identify buildings and goods while keeping the original game artwork in your installation.
         Select a picture on its guide page to inspect it or download the complete sheets here.
       </p>
       <div class="sources">

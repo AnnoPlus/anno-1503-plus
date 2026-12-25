@@ -210,9 +210,14 @@ static void age_voyage(void *ship, u32 now) {
         }
     }
 }
+static void check_landfall(void *ship);
 EXPORT iptr voyage_tick(void *ship, uptr now, uptr a, uptr b) {
-    if (*assignment(ship) && ((now & 511) < (u16)(now - word(ship,0x56))))
-        follow_convoy(ship);
+    if ((now & 511) < (u16)(now - word(ship,0x56))) {
+        if (*assignment(ship))
+            follow_convoy(ship);
+        else if (word(ship,0x278) == 257)
+            check_landfall(ship);
+    }
     if (wait_for_convoy(ship)) {
         *(u16 *)((u8 *)ship + 0x56) = (u16)now;
     } else {

@@ -105,29 +105,80 @@ def _replace_body(frame, pixels, additional_sizes=()):
 
 
 def plates(data, access, frames):
-    """Sample exposed green stone around the perimeter of inventory tiles."""
-    result = []
-    for key in (SUMMARY_ACCESS, SUMMARY_GREY_ACCESS):
-        panel = frames[access[key]]
-        w, h, pix = _decode(panel)
-        # Reuse only bare stone within the original rim. The disabled tile
-        # uses its own palette, including the colours of the bevel.
-        margin = 3
-        source = pix.copy()
-        for y in range(margin, h - margin):
-            for x in range(margin, w - margin):
-                v = (13 * x + 19 * y + x * y) % (w - 2 * margin)
-                side = (7 * x + 5 * y) % 4
-                i = [
-                    margin * w + margin + v,
-                    (h - margin - 1) * w + margin + v,
-                    (v + margin) * w + margin,
-                    (v + margin) * w + w - margin - 1,
-                ][side]
-                # Always read the original frame, without feedback.
-                pix[y * w + x] = source[i]
-        result.append(pix)
-    return result
+    """Reconstruct the original Anno 1503 stone tile from untouched stock goods icons."""
+    from collections import Counter
+    import statistics
+
+    start_c = access["WARENICONS_BEDARF"]
+    start_g = access["WARENICONS_BEDARF_GREY"]
+    # Slots 1..13 remain untouched stock consumer icons both before and after atlas.base().
+    tiles_c = [_decode(frames[start_c + j])[2] for j in range(1, 14)]
+    tiles_g = [_decode(frames[start_g + j])[2] for j in range(1, 14)]
+    w, h, _ = _decode(frames[start_c + 1])
+    pal_c = _palette(data, struct.unpack_from("<H", _parts(frames[start_c + 1])["HEAD"], 4)[0])[1]
+    rim = 4 if w >= 45 else 3
+
+    ring = []
+    for y in range(rim, h - rim):
+        for x in range(rim, w - rim):
+            if x in (rim, w - rim - 1) or y in (rim, h - rim - 1):
+                for tile in tiles_c:
+                    c = tile[y * w + x]
+                    if c >= 0:
+                        r, g, b = pal_c[c]
+                        if g > r and b >= r - 2:
+                            ring.append((r, g, b))
+    mr = statistics.median(p[0] for p in ring)
+    mg = statistics.median(p[1] for p in ring)
+    mb = statistics.median(p[2] for p in ring)
+
+    def stone_dist(c):
+        if c < 0:
+            return 1e9
+        r, g, b = pal_c[c]
+        if g < r + 4 or r > g or b < r - 4:
+            return 1e9
+        return (r - mr) ** 2 + (g - mg) ** 2 + (b - mb) ** 2
+
+    known = {}
+    for y in range(rim, h - rim):
+        for x in range(rim, w - rim):
+            idx = y * w + x
+            cands = sorted(
+                (d, j)
+                for j in range(len(tiles_c))
+                if (d := stone_dist(tiles_c[j][idx])) < 900
+            )
+            if cands:
+                known[(x, y)] = (cands[len(cands) // 2][1], idx)
+
+    plate_c = tiles_c[0].copy()
+    plate_g = tiles_g[0].copy()
+    for y in range(h):
+        for x in range(w):
+            idx = y * w + x
+            if x < rim or x >= w - rim or y < rim or y >= h - rim:
+                mode_val = Counter(tile[idx] for tile in tiles_c).most_common(1)[0][0]
+                j = next(k for k, tile in enumerate(tiles_c) if tile[idx] == mode_val)
+                src = idx
+            elif (x, y) in known:
+                j, src = known[(x, y)]
+            else:
+                # Mirror cleanly from the bare-stone border patch to keep natural stone grain.
+                sx = rim + ((x - rim) % 9)
+                sy = rim + ((y - rim) % 9)
+                if ((x - rim) // 9) % 2:
+                    sx = rim + 8 - ((x - rim) % 9)
+                if ((y - rim) // 9) % 2:
+                    sy = rim + 8 - ((y - rim) % 9)
+                if (sx, sy) in known:
+                    j, src = known[(sx, sy)]
+                else:
+                    kx, ky = min(known, key=lambda p: (p[0] - x) ** 2 + (p[1] - y) ** 2)
+                    j, src = known[(kx, ky)]
+            plate_c[idx] = tiles_c[j][src]
+            plate_g[idx] = tiles_g[j][src]
+    return [plate_c, plate_g]
 
 
 def base(index, texture):
@@ -156,6 +207,7 @@ def base(index, texture):
             return stamp(frame, ground, good, pal, bool(suffix))
 
         replace[n] = tile(26)
+        replace[n + 3] = tile(29)  # Potato spirits have their own flask in both states.
         for group, size, ids in (
             ("ROHSTOFF", 21, (24, 25)),
             ("BEDARF", 14, (40,)),

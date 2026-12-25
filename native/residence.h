@@ -1,4 +1,5 @@
 #include "advancement.h"
+#include "construction.h"
 #include "campaign.h"
 
 #define HOUSE_VIEW_VTABLE 0xb1758u
@@ -15,9 +16,10 @@ static iptr hall_original(void *v, u32 rva, uptr a, uptr b, uptr c) {
 /* Append controls after each view’s original child vector.
    The production panel helper creates six pictures and then labels. */
 enum { HOME_PART = 7, HALL_PART = 4, UPGRADE_PARTS = 11, HOME_EXTRA = 2 * EXTRA_COUNT };
+_Static_assert(HALL_STATS == HALL_PART + UPGRADE_PARTS + HOME_EXTRA, "Hall bill overlaps ledger");
 #include "house_panel.h"
 static void clear_upgrade(void *v, u32 start) {
-    for (u32 j = 1; j < UPGRADE_PARTS + (start == HOME_PART ? HOME_EXTRA : 0); j++)
+    for (u32 j = 1; j < UPGRADE_PARTS + HOME_EXTRA; j++)
         hide_part(v, start + j);
 }
 
@@ -59,7 +61,7 @@ static int upgrade_market(void *v, void *job, int apply) {
 }
 static void upgrade_row(void *v, void *job, int hall) {
     u32 start = hall ? HALL_PART : HOME_PART;
-    if (!widget(v, start + UPGRADE_PARTS - 1 + (hall ? 0 : HOME_EXTRA)))
+    if (!widget(v, start + UPGRADE_PARTS - 1 + HOME_EXTRA))
         return;
     clear_upgrade(v, start);
     if (!job || !manual_home(job))
@@ -90,35 +92,55 @@ static void upgrade_row(void *v, void *job, int hall) {
         costs[j] = (u32)call(def, 0x1a0, 0, 41 + j, 0);
         count += costs[j] != 0;
     }
-    if (!hall) {
+    if (hall) {
+        Masonry b = masonry(next);
+        u8 extra[] = {b.nails, b.planks, b.stone, b.glass, b.furniture};
+        for (u32 j = 0; j < EXTRA_COUNT; j++) {
+            costs[4 + j] = 256 * extra[j];
+            count += !!extra[j];
+        }
+    } else {
         u32 tier = (id - 500) / 20;
         for (u32 j = 0; j < EXTRA_COUNT; j++) {
             costs[4 + j] = 256 * upgrade_extra(tier, extras[j]);
             count += !!costs[4 + j];
         }
     }
-    int compact = count > 4, split = count > 6;
+    int compact = count > 4, split = count > (hall ? 5 : 6);
     int columns = split ? (count + 1) / 2 : count;
-    int size = hall ? 50 : split ? 22 : compact ? 27 : 39, step = hall ? 55 : split ? 34 : compact ? 29 : 42;
-    int left = hall ? 71 : 94 - columns * step / 2 + (split ? 6 : 0);
+    int size = split ? 22 : compact ? 27 : hall ? 50 : 39;
+    int step = split ? 34 : compact ? 29 : hall ? 55 : 42;
+    int left = hall ? 150 - columns * step / 2 : 94 - columns * step / 2 + (split ? 6 : 0);
     count = 0;
     for (u32 j = 0; j < 4 + EXTRA_COUNT; j++) {
         u32 amount = costs[j];
         if (!amount)
             continue;
         int x = left + step * (count % columns);
-        int y = hall ? 532 : split ? 597 + 41 * (count / columns) : compact ? 616 : 610;
+        /* Anno repaints the hall ledger through y=523. Two 42px rows
+           fit between that clip and the flow counters starting at 611. */
+        int y = hall ? (split ? 527 + 42 * (count / columns) : 532)
+                     : split ? 597 + 41 * (count / columns) : compact ? 616 : 610;
         count++;
         u32 picture = start + (j < 4 ? 2 + j : UPGRADE_PARTS + j - 4);
         u32 quantity = start + (j < 4 ? 6 + j : UPGRADE_PARTS + EXTRA_COUNT + j - 4);
         void *icon = widget(v, picture);
         call(icon, 0xa8, size, size, 0);
-        number(icon, 0x198, resource(v, hall ? "WARENICONS_BAUMATERIAL" : split ? "PLUS_MASONRY" : compact ? "PLUS_COST" : "PLUS_MATERIAL") + j);
-        text(icon, 0x1c9, good_names[j < 4 ? 41 + j : extras[j - 4]]);
+        u32 g = j < 4 ? 41 + j : hall && j == 5 ? PLANKS : extras[j - 4];
+        if (hall && g == PLANKS && !compact) {
+            /* The 50px icon is part of Anno's regular goods atlas. */
+            extra_image(v, picture, g);
+        } else {
+            const char *atlas = split ? "PLUS_MASONRY" : compact ? "PLUS_COST" :
+                                hall ? "WARENICONS_BAUMATERIAL" : "PLUS_MATERIAL";
+            number(icon, 0x198, g == PLANKS ? resource(v, split ? "PLUS_BOARD_SMALL" : "PLUS_JOINERY")
+                                            : resource(v, atlas) + j);
+        }
+        text(icon, 0x1c9, good_names[g]);
         place(v, picture, x, y);
         char buf[16];
         decimal(buf, (amount + 255) / 256);
-        label(v, quantity, x, hall ? 581 : split ? y + 22 : 652, size, buf);
+        label(v, quantity, x, hall ? y + size : split ? y + 22 : 652, size, buf);
     }
 }
 static int hit(void *v, u32 idx, int x, int y) {
@@ -126,14 +148,24 @@ static int hit(void *v, u32 idx, int x, int y) {
     return w && (u32)(x - origin(v, 0x6f8) - (idx == HOME_PART + 1 ? UPGRADE_X : 14)) < 50 &&
            (u32)(y - origin(v, 0x6fc) - (idx == HOME_PART + 1 ? UPGRADE_Y : 532)) < 50;
 }
+static void redraw_house(void *v);
 EXPORT iptr stand_mouse(void *v, u32 event, u32 flags, int x, int y) {
     void *job = ptr(v, 0x7f8);
-    if (event == 1 && job && widget(v, COUNTER_END - 1) && market_kind(job) < FOOD_COUNTERS) {
+    if (event == 1 && job && widget(v, COUNTER_END - 1) && market_kind(job) < RETAIL_KINDS) {
         int left = x - origin(v, 0x6f8), top = y - origin(v, 0x6fc) - 4;
-        for (u32 j = 0; j < COUNTER_SIZE; j++) {
-            CounterCell cell = counter_cell(j);
+        u32 kind = market_kind(job), page = counter_page(v, kind);
+        if (kind >= TOWN_MARKET && top >= 526 && top < 584 && left >= 12 &&
+            left < 240 && (left - 12) % 57 < 50) {
+            *market_page(v) = (left - 12) / 57;
+            stand_food(v, job);
+            redraw_house(v);
+            return 0;
+        }
+        for (u32 j = 0; j < offer_count(page); j++) {
+            CounterCell cell = counter_cell(page, j);
             if ((u32)(left - cell.x) < 50 && (u32)(top - cell.y) < 50) {
-                u32 value = j | ((blocked_sales(job) & BIT(j)) ? 0 : 16);
+                u32 slot = offer_slot(kind, page, j);
+                u32 value = slot | ((blocked_sales(job) & BIT(slot)) ? 0 : (kind < FOOD_COUNTERS ? 16 : 32));
                 call(commands(v), 0xe0, SET_OFFER, value, (uptr)job);
                 return 0;
             }
@@ -209,7 +241,8 @@ EXPORT iptr hall_create(void *v, uptr a, uptr b, uptr c) {
     iptr result = hall_original(v, 0x77560, a, b, c);
     if ((int)result >= 0) {
         add_children(v, HALL_PART, UPGRADE_PARTS);
-        append_readings(v,HALL_PART+UPGRADE_PARTS,STATS_IMAGES,STATS_PARTS);
+        append_readings(v, HALL_PART + UPGRADE_PARTS, EXTRA_COUNT, HOME_EXTRA);
+        append_readings(v, HALL_STATS, STATS_IMAGES, STATS_PARTS);
         append_readings(v, GOODS_TAB, 4, SURVEY_FIRST - GOODS_TAB);
         append_readings(v, SURVEY_FIRST, SURVEY_CELLS, SURVEY_CELLS);
         *port_cursor(v) = 0;
@@ -223,9 +256,10 @@ EXPORT iptr hall_select(void *v, uptr a, uptr b, uptr c) {
     iptr result = hall_original(v, 0x772c0, a, b, c);
     *port_cursor(v) = 0;
     port_draw(v, selected ? (void *)a : 0);
-    if (selected)
+    if (selected) {
         upgrade_row(v, (void *)a, 1);
-    else
+        redraw_house(v);
+    } else
         clear_upgrade(v, HALL_PART);
     return result;
 }

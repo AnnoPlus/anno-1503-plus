@@ -1,4 +1,7 @@
 #pragma once
+/* Last settlement's bill for town accounts. Recalculated before use in
+   each settlement, so the four bytes after Campaign need no save data. */
+static inline u32 *last_avenue_cost(void *city) { return (u32 *)((u8 *)city + 0x339c); }
 /* WAREN records 29..54 each have 24 free bits. Three five-bit values
    and a seven-bit good ID plus two departure bits fit beside the original stock fraction. */
 enum { KEEP, REFILL, MAKE, DEPART, PORT_SLOTS = 26, SET_PORT = 0x72 };

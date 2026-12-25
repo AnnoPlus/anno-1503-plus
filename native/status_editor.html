@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bottom bar · Anno 1503 Plus</title>
+<style>
+:root{color-scheme:dark;--gold:#edc482;--line:#3a4944;--muted:#a9bcb4;--paper:#f4ead4;--panel:#192724}
+*{box-sizing:border-box}
+body{margin:0;background:#101b19;color:var(--paper);font:14px/1.45 system-ui,sans-serif}
+main{width:min(1740px,96%);margin:0 auto 32px}
+h1,h2,p{margin:0}h1,h2{font:normal 32px/1.25 Georgia,serif}h2{font-size:21px}
+header,.row,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row{justify-content:space-between}header{padding:18px 0}
+a{color:var(--gold);text-decoration:none}a:hover{text-decoration:underline}
+.brand{font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--gold)}
+button,select,input{font:inherit;color:inherit;background:#101c1a;border:1px solid #536259;border-radius:4px;padding:7px 11px;accent-color:var(--gold)}
+button,select{cursor:pointer;white-space:nowrap}button{padding:7px 15px}button:hover,select:hover{border-color:var(--gold)}
+button.primary{color:#20241d;background:var(--gold);font-weight:600;border-color:var(--gold)}
+small,label,.subtle{font-size:13px;color:var(--muted)}
+section{padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-bottom:12px}
+.frame{overflow:auto;background:#0d1413;border:1px solid #625841;margin-top:12px}
+canvas{display:block;image-rendering:pixelated;margin:auto}
+#scene{width:100%;height:auto}#detail{cursor:crosshair}
+#window{padding:10px 0;border:1px solid #36443f;background:#101816}
+#readout{min-height:1.55em;color:var(--gold);font-size:13px}
+#notice{color:#bad9af}#notice.warn{color:#ffb088}
+.foot{margin-top:9px;min-height:22px}
+.action{display:flex;align-items:center;gap:7px}
+.tabs{display:flex;gap:4px}
+.tabs button{padding:4px 11px}button[aria-pressed=true]{background:#37453c;border-color:var(--gold);color:var(--gold)}
+#layout{display:grid;grid-template-columns:repeat(5,minmax(110px,1fr));gap:22px;margin-top:16px}
+#layout label{display:grid;grid-template-columns:1fr auto;gap:5px}
+output{color:var(--gold);font-variant-numeric:tabular-nums;text-align:right}
+#layout input{grid-column:span 2;width:100%;padding:6px;margin:2px 0}
+#stock{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:14px;margin-top:16px}
+#stock label{display:grid;grid-template-columns:38px 1fr;align-items:center;gap:6px}
+#stock input{width:100%;min-width:0;padding:5px;color:var(--paper)}
+#stock canvas{grid-row:span 2;justify-self:center;image-rendering:pixelated}
+#stock label.selected{outline:1px solid var(--gold);outline-offset:5px}
+details summary{cursor:pointer;color:var(--gold)}details p{color:var(--muted);margin:8px 0}
+@media(min-width:1440px){#stock{grid-template-columns:repeat(6,1fr)}}
+@media(max-width:850px){#layout{grid-template-columns:repeat(2,minmax(110px,1fr))}section{padding:10px}.actions{gap:7px}h1{font-size:27px}}
+</style>
+<main>
+<header>
+ <div><a class="brand" href="index.html">Anno 1503 Plus · Interface workshop</a><h1>Bottom bar</h1></div>
+ <div class="actions"><button id="reset">Reset</button><button id="download">Download bar</button><button class="primary" id="picture">Download full view</button></div>
+</header>
+<section>
+ <div class="row">
+  <div class="actions">
+   <label class="action">Stock
+    <select id="preset"><option value="full">All 10 materials</option><option value="wide">999 t · 99,999 residents</option><option value="live">Underfort · early town</option><option value="eight">Eight materials</option><option value="nine">Nine materials</option><option value="start">Tools and wood</option></select>
+   </label>
+   <label class="action">Island <select id="region"></select></label>
+  </div>
+  <span class="subtle" id="caption"></span>
+ </div>
+ <div class="frame"><canvas id="scene" width="1675" height="219" aria-label="Entire game status bar"></canvas></div>
+</section>
+<section>
+ <div class="row">
+  <h2>Materials, population and island</h2>
+  <div class="actions">
+   <label class="action"><input id="bounds" type="checkbox">Show bounds</label>
+   <div class="tabs" aria-label="Detail scale"><button data-scale="0">Fit</button><button data-scale="1">1×</button><button data-scale="2">2×</button><button data-scale="3">3×</button></div>
+   <button id="enlarge">Download 3×</button>
+  </div>
+ </div>
+ <div class="frame" id="window"><canvas id="detail" aria-label="Adjustable view of the occupied area"></canvas></div>
+ <div class="row foot"><span id="readout"></span><small id="notice"></small></div>
+</section>
+<section>
+ <div class="row"><h2>Spacing</h2><div class="actions"><button id="wider">Try wider material spacing</button><button id="compare" aria-pressed="false">Show current game layout</button><button id="spacing">Reset spacing</button></div></div>
+ <div id="layout"></div>
+</section>
+<section>
+ <div class="row"><h2>Sample amounts</h2><small>Goods in tonnes · Select a number to edit it</small></div>
+ <div id="stock"></div>
+</section>
+<div class="row"><details><summary>About this preview</summary><p>Standard interface at 1920 × 1080. The game map is 1675 pixels wide. The sidebar is excluded.</p>
+<p>The sample uses the installed icons, numbers and stone background. The green strips show full yield. Mineral icons mark extra deposits. The first 1300 pixels are the redraw area for the controls.</p>
+<p>Changes stay in this browser. Export the settings to share a layout. This local preview includes licensed game art.</p></details>
+<button id="export">Export settings</button></div>
+</main>
+<script>
+const data={{data}};
+const $=id=>document.getElementById(id);
+const {layout,regions,names,advance}=data;
+const frames=[37,38,39,40,63,64,65,66,67,68];
+const art={};
+const strip=document.createElement('canvas');
+strip.width=1675;strip.height=35;
+// Blit the game atlas once per edit. This also works in previews without
+// a canvas image decoder and keeps one source pixel per screen pixel.
+const ctx=strip.getContext('2d');
+const buffer=ctx.createImageData(strip.width,strip.height);
+const line=new Uint32Array(buffer.data.buffer);
+function blit(frame,x,y,srcX=0,width=art[frame].w){
+ const {w,h,pixels}=art[frame];
+ for(let j=0;j<h;j++){
+  const dst=(y+j)*strip.width+x,src=j*w+srcX;
+  for(let i=0;i<width;i++){
+   const c=pixels[src+i],alpha=c>>>24;
+   if(alpha===255)line[dst+i]=c;
+   else if(alpha)line[dst+i]=0xff000000|((line[dst+i]&0xfefefe)>>>1);
+  }
+ }
+}
+function stockIcon(frame){
+ const a=art[frame],canvas=document.createElement('canvas');
+ canvas.width=a.w;canvas.height=a.h;
+ canvas.getContext('2d').putImageData(a.image,0,0);
+ return canvas;
+}
+const defaults=[44832,42,90,64,18,72,48,36,23,15,12,12458];
+const params=[['first','First material',70,160],['step','Material spacing',46,78],['gap','Population gap',0,50],['island','Island start',600,1150],['stride','Island spacing',28,50]];
+const initial=()=>({preset:'full',region:'Jungle',amounts:[...defaults],space:{},scale:1});
+const key='plus-status-v2';
+let state=initial(),compare=false,boxes=[];
+try{const old=JSON.parse(localStorage.getItem(key));if(old&&Object.hasOwn(regions,old.region)&&old.amounts.length===12&&old.space)state=old}catch{}
+function materialSlots(){
+ const count={start:2,live:4,eight:8,nine:9}[state.preset]??10;
+ return layout.goods.map((_,i)=>i).sort((a,b)=>layout.gates[a]-layout.gates[b]).slice(0,count).sort((a,b)=>a-b);
+}
+function nativeLayout(){
+ return layout;
+}
+function active(){return {...nativeLayout(),...(!compare&&state.space)}}
+function stamp(n,x,y){
+ let right=x;
+ for(const digit of String(n)){
+  blit('d'+digit,x,y);right=x+advance[digit];x=right;
+ }
+ return right;
+}
+function draw(){
+ const cfg=active(),nums=state.amounts,slots=materialSlots(),row=regions[state.region];
+ const scene=$('scene'),sc=scene.getContext('2d');
+ blit(layout.plate,0,0);
+ if(art.scene){
+  // The right-hand stone filler is stretched by the original renderer.
+  // Read only the empty filler from the reference, never its controls.
+  for(let y=0;y<35;y++){
+   const first=y*1675+layout.limit,src=first+184*1675;
+   line.set(art.scene.pixels.subarray(src,src+1641-layout.limit),first);
+  }
+ }else blit(layout.plate,layout.limit,0,2,1641-layout.limit);
+ blit(1,1641,0);
+ blit(53,0,0);
+ boxes=[];
+ function item(name,x,right,index){boxes.push({name,x,right,index})}
+ item('Gold',0,stamp(nums[0],35,cfg.centre),0);
+ let x=cfg.first;
+ for(const i of slots){
+  blit(frames[i],x,2);
+  item(names[i],x,stamp(nums[i+1],x+cfg.label,cfg.centre),i+1);
+  x+=cfg.step;
+ }
+ x+=cfg.gap;
+ blit(54,x+1,0,0,37);
+ item('Population',x,stamp(nums[11],x+cfg.population,cfg.centre),11);
+ row.forEach((f,i)=>{
+  const left=cfg.island+i*cfg.stride;
+  blit(f,left,2);
+  blit(55,left+25,2);
+  item(({61:'Carrots',62:'Apples',69:'Clay',70:'Stone'})[f]||'Island crop '+(i+1),left,left+30);
+ });
+ ctx.putImageData(buffer,0,0);
+ sc.putImageData(buffer,0,scene.height-35);
+ const end=Math.max(...boxes.map(b=>b.right));
+ const conflicts=boxes.filter((b,i)=>boxes.slice(0,i).some(a=>a.right>b.x && b.right>a.x));
+ $('notice').className=conflicts.length||end>layout.limit?'warn':'';
+ $('notice').textContent=[conflicts.length?'Overlap at '+conflicts.map(b=>b.name).join(', '):'',end>layout.limit?(end-layout.limit)+' px past redraw limit':''].filter(Boolean).join(' · ')||'Fits within '+layout.limit+' px · '+(layout.limit-end)+' px free';
+ $('caption').textContent=(compare?'Current layout':Object.keys(state.space).length?'Draft spacing':'Current layout')+' · '+slots.length+' materials · '+row.length+' island icons · Sample values';
+ const detail=$('detail');
+ detail.width=Math.max(end+1,layout.limit+1);detail.height=35;
+ const dc=detail.getContext('2d');
+ dc.putImageData(buffer,0,0);
+ if($('bounds').checked){
+  for(const b of boxes){
+   dc.strokeStyle=conflicts.includes(b)?'#ff4739':'#ffd585';
+   dc.strokeRect(b.x+.5,.5,b.right-b.x-1,34)
+  }
+  dc.fillStyle='#ff5942';dc.fillRect(layout.limit,0,1,35)
+ }
+ detail.style.width=state.scale?detail.width*state.scale+'px':'100%';
+ $('compare').textContent=compare?'Return to draft':'Show current game layout';
+ $('compare').setAttribute('aria-pressed',compare);
+ document.querySelectorAll('[data-scale]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.scale===state.scale));
+ for(const [id] of params){
+  if(document.activeElement!==$(id))$(id).value=cfg[id];$(id).disabled=compare;
+ }
+ $('readout').textContent='Select a material or population to change the amount';
+ try{localStorage.setItem(key,JSON.stringify(state))}catch{}
+}
+function stock(){
+ $('stock').replaceChildren();
+ for(const i of [0,...materialSlots().map(n=>n+1),11]){
+  const label=document.createElement('label');
+  const field=document.createElement('input');
+  field.type='number';field.id='amount'+i;field.min=0;field.max=i===0?99999999:i===11?999999:65535;field.value=state.amounts[i];
+  field.oninput=()=>{state.amounts[i]=Math.max(0,Math.min(+field.max,Math.floor(+field.value)));draw()};
+  field.onchange=()=>field.value=state.amounts[i];
+  field.onfocus=()=>label.classList.add('selected');
+  field.onblur=()=>label.classList.remove('selected');
+  label.append(stockIcon(i===0?53:i===11?54:frames[i-1]),i===0?'Gold':i===11?'Population':names[i-1],field);
+  $('stock').append(label)
+ }
+}
+function refresh(){
+ $('preset').value=state.preset;$('region').value=state.region;
+ compare=false;stock();draw()
+}
+function save(url,file){
+ const a=document.createElement('a');a.download='Anno-1503-Plus-'+file;a.href=url;a.click()
+}
+function enlarged(){
+ const c=document.createElement('canvas');c.width=$('detail').width*3;c.height=105;
+ const g=c.getContext('2d'),img=g.createImageData(c.width,c.height),out=new Uint32Array(img.data.buffer);
+ for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)out[y*c.width+x]=line[Math.floor(y/3)*strip.width+Math.floor(x/3)];
+ g.putImageData(img,0,0);return c
+}
+async function start(){
+ for(const [key,[w,h,src]] of Object.entries(data.assets)){
+  const image=ctx.createImageData(w,h),bytes=atob(src);
+  for(let i=0;i<bytes.length;i++)image.data[i]=bytes.charCodeAt(i);
+  const pixels=new Uint32Array(image.data.buffer);
+  if(key.startsWith('d'))for(let i=0;i<pixels.length;i++){
+   if(image.data[4*i+3] && image.data[4*i]!==255)pixels[i]=0xff000000;
+  }
+  // At 100% Anno still clips the first scanline of the green strip.
+  if(key==='55')pixels.fill(0,0,w);
+  art[key]={w,h,pixels,image};
+ }
+ if(art.scene)$('scene').getContext('2d').putImageData(art.scene.image,0,0);
+ if(!art.scene){$('scene').height=35;$('picture').hidden=true}
+ for(const name of Object.keys(regions))$('region').add(new Option(name,name));
+ for(const [id,label,min,max] of params){
+  const l=document.createElement('label');l.htmlFor=id;l.textContent=label;
+  const output=document.createElement('output');output.id=id+'out';output.textContent='px';
+  const slider=document.createElement('input');slider.type='number';slider.id=id;slider.min=min;slider.max=max;
+  slider.oninput=()=>{if(slider.value!==''&&slider.validity.valid){state.space[id]=+slider.value;draw()}};
+  slider.onchange=()=>{slider.value=active()[id]};
+  l.append(output,slider);$('layout').append(l)
+ }
+ $('preset').onchange=e=>{
+  state.preset=e.target.value;
+  state.amounts=state.preset==='wide'?[1234567,...Array(10).fill(999),99999]:[...defaults];
+  if(state.preset==='live'){state.amounts[3]=0;state.amounts[5]=0;state.amounts[11]=158}
+  state.region=state.preset==='live'||state.preset==='start'?'Northern':'Jungle';
+  refresh()
+ };
+ $('region').onchange=e=>{state.region=e.target.value;draw()};
+ $('reset').onclick=()=>{state=initial();$('bounds').checked=false;refresh()};
+ $('wider').onclick=()=>{
+  state.space={first:136,step:77,gap:14,island:1050,stride:35};refresh()
+ };
+ $('spacing').onclick=()=>{state.space={};refresh()};
+ $('compare').onclick=()=>{compare=!compare;draw()};
+ $('bounds').onchange=draw;
+ document.querySelectorAll('[data-scale]').forEach(b=>b.onclick=()=>{state.scale=+b.dataset.scale;draw()});
+ for(const id of ['scene','detail']){
+  const canvas=$(id);
+  function hit(e){
+   const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)*canvas.width/b.width;
+   if(e.clientY<b.bottom-b.height*35/canvas.height)return;
+   return boxes.find(a=>a.x<=x&&x<a.right);
+  }
+  canvas.onmousemove=e=>{const b=hit(e);if(b)$('readout').textContent=b.name+' · x '+b.x+' · '+(b.right-b.x)+' px'};
+  canvas.onclick=e=>{const b=hit(e);if(b?.index!=null){const field=$('amount'+b.index);field.focus();field.select()}}
+ }
+ $('picture').onclick=()=>save($('scene').toDataURL(),'shore.png');
+ $('download').onclick=()=>save(strip.toDataURL(),'bar.png');
+ $('enlarge').onclick=()=>save(enlarged().toDataURL(),'detail.png');
+ $('export').onclick=()=>save('data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify({...state,space:active()},null,2)),'layout.json');
+ refresh()
+}
+start().catch(e=>{$('readout').textContent=e.message;throw e});
+</script>
+</html>

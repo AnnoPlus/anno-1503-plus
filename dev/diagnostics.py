@@ -33,6 +33,49 @@ def read_trace(path):
     return rows
 
 
+def rival_benchmark(towns, last):
+    """Three hours since founding, with no free credit for missing observations."""
+    live = [town for town in towns if not town[0]["buildings"].get("3311")]
+    # A town lost and refounded late in the run cannot inherit the
+    # original settlement's age. Allow a single missed four-second sample.
+    occupied = sorted({
+        v["tick"] for town in live for v in town if sum(v["population64"])
+    })
+    founded = last
+    for tick in reversed(occupied):
+        if founded - tick > 4500:
+            break
+        founded = tick
+    end = [town[-1] for town in live if last - town[-1]["tick"] <= 4000]
+    elapsed = (last - founded) // 500
+    cash = min((v["cash"] for v in end), default=0)
+    citizens = sum(sum(v["population64"][2:]) for v in end) // 64
+    # Charge all islands including uninhabited ports. A missing accounting
+    # cycle is not a zero-cost day. Require near-complete coverage.
+    rates = []
+    for town in live:
+        recent = [v for v in town if v["tick"] > last - 600 * 500]
+        if not recent:
+            continue
+        cycles = [
+            v["income"] - v["expense"]
+            for v in recent
+            if v.get("income") is not None and v.get("expense") is not None
+        ]
+        if len(cycles) < 140:
+            break
+        rates.append(15 * sum(cycles) / len(cycles))
+    else:
+        if rates:
+            net = sum(rates)
+            return (
+                elapsed >= 10800 and citizens > 0 and cash > 0 and net > 0,
+                f"{elapsed // 60} min continuously inhabited · {citizens} Citizens or higher · "
+                f"{cash:,} gold · last ten minutes {net:+.1f} gold/min across islands",
+            )
+    return False, "Incomplete final ten minutes of town accounts"
+
+
 def inspect(rows, case=None):
     results = []
 
@@ -122,11 +165,33 @@ def inspect(rows, case=None):
 
             if r["hungry"]:
                 stuck("hunger", True, 120, "Underfed households for two minutes")
+            # Stock is not access. Mixed markets include an animal counter.
+            if (
+                r["hungry"]
+                and not r["buildings"].get("3311")
+                and not any(r["buildings"].get(b) for b in ("1310", "1322", "1323", "1324"))
+                and sum(r["goods"].get(g, [0])[0] for g in ("24", "26")) >= 6 * 256
+            ):
+                stuck(
+                    "no-counter",
+                    True,
+                    120,
+                    "Underfed homes with stored meat or fish and no animal counter for two minutes",
+                )
+            overdue = r.get("lab", {}).get("overdue")
+            if overdue is not None:
+                # Bit order matches Campaign.missed in native/campaign.h.
+                for bit, label in enumerate(
+                    ("School books", "Furniture", "Lighting", "Luxury goods", "Repairs", "Spices")
+                ):
+                    if overdue & (1 << bit):
+                        stuck(f"bill-{bit}", True, 120, f"{label} overdue for two minutes")
             # A potato farm can still be standing while no drinks reach the
             # counter. Ignore old traces without the three independent bins.
             if (
-                seat in (1, 2, 3)
-                and r["population64"][1] >= 64
+                sum(r["population64"][1:]) >= 64
+                and not r["buildings"].get("3311")
+                and not r["buildings"].get("1336")
                 and r["buildings"].get("1335")
                 and r.get("drinks") == [0, 0, 0]
                 and sum(r["goods"].get(g, [0])[0] for g in ("29", "68", "69")) < 256
@@ -162,6 +227,10 @@ def inspect(rows, case=None):
                     if q >= 256:
                         stock = r["goods"].get(str(good), [0])[0]
                         capacity = r.get("capacity", 0)
+                        # A full store cannot take another load. Omitting the
+                        # key from current restarts the timer once space opens.
+                        if capacity > 0 and stock >= capacity:
+                            continue
                         room = f" of {capacity / 256:g} t" if capacity else ""
                         stuck(
                             key,
@@ -186,6 +255,21 @@ def inspect(rows, case=None):
             for key, warning in seen.items():
                 if isinstance(key, tuple) and key[:3] not in remaining:
                     warning["detail"] += " Building absent from final sample."
+            # A brief wait for a cart is common. Surface persistent
+            # backlogs separately, even if an earlier load was collected.
+            blocked = []
+            for key, (quantity, since) in held.items():
+                if not isinstance(key, tuple) or len(key) != 4:
+                    continue
+                minutes = (tick - since) // 30000
+                if minutes >= 10 and quantity >= 2 * 256:
+                    ident, x, y, good = key
+                    blocked.append(
+                        f"{ident} at ({x}, {y}) · {GOODS[good]} {quantity/256:.2f} t "
+                        f"unchanged for {minutes} min"
+                    )
+            if blocked:
+                add("watch", name + " · persistent pickup delays", " / ".join(blocked))
         ranks = ("pioneers", "settlers", "citizens", "merchants", "aristocrats")
         milestones = []
         for i, rank in enumerate(ranks):
@@ -207,6 +291,55 @@ def inspect(rows, case=None):
             and not town[0]["buildings"].get("3311")
         ):
             established = [sum(v["population64"][1:]) // 64 for v in town]
+            if peak >= 40 and town[-1]["tick"] - town[0]["tick"] >= 900 * 500:
+                counters = {
+                    k
+                    for v in town
+                    for k, n in v["buildings"].items()
+                    if n and k in ("1310", "1311", "1322", "1323", "1324")
+                }
+                def sold(ids):
+                    return sum(
+                        amounts[3]
+                        for v in town
+                        if v.get("income") is not None
+                        for good, amounts in v["goods"].items()
+                        if good in ids and amounts and len(amounts) >= 4
+                    )
+
+                fish, game, potatoes = (sold({g}) for g in ("26", "24", "40"))
+                add(
+                    "info" if counters and fish + game + potatoes else "watch",
+                    name + " · staple sales",
+                    f"Food counters observed {', '.join(sorted(counters)) or 'none'}"
+                    f" · fish {fish / 256:.2f} t · game {game / 256:.2f} t"
+                    f" · potatoes {potatoes / 256:.2f} t",
+                )
+                peak_stock = max(v["goods"].get("40", [0])[0] for v in town)
+                if peak_stock >= 8 * 256 and potatoes < 256:
+                    add(
+                        "watch", name + " · potato access",
+                        f"Peak stores {peak_stock / 256:.2f} t · recorded potato sales {potatoes / 256:.3f} t. "
+                        "Compare access, competing foods and distillery use.",
+                    )
+                starts = sum(
+                    max(0, b["buildings"].get("825", 0) - a["buildings"].get("825", 0))
+                    for a, b in pairwise(town)
+                    if 0 < b["tick"] - a["tick"] <= 4000
+                )
+                if starts:
+                    vegetables = {"7", "56", "57"}
+                    peak_stores = max(
+                        sum(v["goods"].get(g, [0])[0] for g in vegetables)
+                        for v in town
+                    )
+                    purchases = sold(vegetables)
+                    add(
+                        "watch" if starts >= 2 and not purchases else "info",
+                        name + " · vegetable supply",
+                        f"{starts} observed farm additions · peak stores {peak_stores / 256:.2f} t"
+                        f" · purchases {purchases / 256:.2f} t",
+                    )
             # Count complete, continuous episodes only. A gap could
             # hide the harvest or a change to a different district.
             for farm, crop in (("809", "potato"), ("825", "vegetable")):
@@ -454,6 +587,29 @@ def inspect(rows, case=None):
             "Settlement",
             f"{len(growing)} of {expected} rivals reached 40 residents",
         )
+        # A rank reached on another island can unlock the same market.
+        # Missing samples or an older save can hide the unlock, so only
+        # flag a market that precedes any evidence of the required rank.
+        for seat in sorted(growing):
+            empire = [
+                r for r in rows if r["seat"] == seat and not r["buildings"].get("3311")
+            ]
+            for ident, rank, title in (
+                ("1322", 1, "Town market"),
+                ("1323", 3, "Grand market"),
+                ("1324", 4, "Aristocrats' market"),
+            ):
+                opened = min(
+                    (r["tick"] for r in empire if r["buildings"].get(ident)), default=None
+                )
+                if opened is not None and not any(
+                    r["tick"] <= opened and sum(r["population64"][rank:]) for r in empire
+                ):
+                    add(
+                        "watch",
+                        f"Rival {seat} · early market",
+                        f"{title} appeared before any residents of the required rank were observed.",
+                    )
         if last - start >= 3600 * 500:
             retained = {
                 seat
@@ -468,4 +624,10 @@ def inspect(rows, case=None):
                 "Rival survival",
                 f"{len(retained)} of {expected} rivals finished with a town of at least 40 residents",
             )
+        if last - start >= 10800 * 500:
+            for seat in range(1, expected + 1):
+                passed, detail = rival_benchmark(
+                    [town for (owner, _), town in groups.items() if seat == owner], last
+                )
+                add("pass" if passed else "watch", f"Rival {seat} · three hours", detail)
     return results

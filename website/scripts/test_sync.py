@@ -32,19 +32,49 @@ with tempfile.TemporaryDirectory() as work:
     import re
     price = int(re.search(r"{FISH, (\d+)}", old)[1])
     market.write_text(old.replace(f"{{FISH, {price}}}", f"{{FISH, {price + 1}}}"))
-    sprites = root / "native/plus_art.py"
-    source = sprites.read_text()
-    sprites.write_text(source.replace("random.Random(811)", "random.Random(812)"))
+    industry = root / "native/industry.def"
+    catalogue = industry.read_text()
+    row = re.search(r"LINE\(1048, ([^,]+),", catalogue)
+    output = float(row[1])
+    industry.write_text(catalogue.replace(row[0], f"LINE(1048, {output + 1},", 1))
+
+    def check_sawmill(rate):
+        buildings = json.loads((copy / ".generated/rules.json").read_text())["buildings"]
+        mill = next(b for b in buildings if b["id"] == 1048)
+        assert mill["outputs"][0]["rate"] == rate * 1000
+
+    policy = root / "native/maintenance.h"
+    original = policy.read_text()
+    period = int(re.search(r"REPAIR_PERIOD = (\d+)", original)[1])
+    policy.write_text(original.replace(f"REPAIR_PERIOD = {period}", f"REPAIR_PERIOD = {period + 1}"))
+
+    def check_repair_pages(minutes):
+        for page in ("goods/nails", "goods/planks", "prosperity"):
+            text = (dist / page / "index.html").read_text().lower()
+            assert f"every {minutes} minutes" in text and "chapel upgrade" in text, page
+
+    from PIL import Image, ImageEnhance
+
+    sheet = root / "native/art/staples.png"
+    source = sheet.read_bytes()
+    with Image.open(sheet) as img:
+        ImageEnhance.Brightness(img.convert("RGBA")).enhance(0.85).save(sheet)
     rows = build()
     straw = dist / "sprites/good-67.png"
     changed = straw.read_bytes()
-    sprites.write_text(source)
+    sheet.write_bytes(source)
     assert any("A unique check" in r[3] for r in rows)
     assert (dist / "test-topic/index.html").is_file()
     assert f"{price + 1} gold per tonne" in (dist / "goods/fish/index.html").read_text()
+    check_sawmill(output + 1)
+    industry.write_text(catalogue)
+    check_repair_pages(period + 1)
+    policy.write_text(original)
     chapter.unlink()
     market.write_text(old)
     rows = build()
+    check_sawmill(output)
+    check_repair_pages(period)
     assert straw.read_bytes() != changed, "Stale game artwork"
     assert not any("A unique check" in r[3] for r in rows)
     assert not (dist / "test-topic").exists()

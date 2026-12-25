@@ -11,6 +11,9 @@ import {
   users,
   slug,
   ranks,
+  construction,
+  maintenance,
+  hulls,
   optional,
   weaponChoice,
   type Good,
@@ -27,6 +30,8 @@ const summary = g.stand
   : "Production and supply information for " + g.name.toLowerCase() + "."
 const stall = stands.find((s) => s.name === g.stand)
 const costs = ranks.filter((r) => r.costs.some((c) => c.name === g.name))
+const plans = construction.filter((plan) => plan.materials.some((m) => m.id === g.id))
+const hullMaterial = g.id === 70 ? "planks" : g.id === 73 ? "nails" : null
 const chains = [
   { title: "Made by", list: makers(g.id), side: "outputs" as const },
   { title: "Used by", list: users(g.id), side: "inputs" as const },
@@ -118,6 +123,41 @@ const chains = [
             larger divisor means slower losses.{" "}
             <a href={url("trade/#storage-and-preservation")}>Check storage rules</a>
           </p>
+        </section>
+      )}
+      {(g.id === 75 || hullMaterial) && (
+        <section>
+          <h2>Building upkeep</h2>
+          {g.id === 75 ? (
+            <p>
+              Once Citizens arrive, each teaching building needs <strong>1 t every {maintenance.bookPeriod} minutes</strong>.
+              {" "}{maintenance.schools.join(" · ")}
+            </p>
+          ) : (
+            <p>
+              Each group of up to {maintenance.group} buildings shares <strong>1 t of planks and 1 t of nails
+              every {maintenance.repairPeriod} minutes</strong>. The town takes both together.
+              {" "}{maintenance.civic.join(" · ")}
+            </p>
+          )}
+          <p><a href={url("prosperity/#recurring-deliveries")}>Check town supplies and overdue bills</a></p>
+        </section>
+      )}
+      {!!plans.length && (
+        <section>
+          <h2>Construction</h2>
+          <p>Tonnes of {g.name.toLowerCase()} per building in the revised recipes. Select a plan in Anno for the full bill.</p>
+          <ul>
+            {plans.map((plan) => (
+              <li>{plan.name} · <strong>{plan.materials.find((m) => m.id === g.id)?.tons} t</strong></li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {hullMaterial && (
+        <section>
+          <h2>Ship orders</h2>
+          <ul>{hulls.map((h) => <li>{h.name} · <strong>{h[hullMaterial]} t</strong></li>)}</ul>
         </section>
       )}
       {!!costs.length && (

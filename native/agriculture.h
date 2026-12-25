@@ -208,7 +208,7 @@ EXPORT u32 collect_load(void *source, u32 good, u32 amount, void *worker) {
         return 0;
     void *handler = ptr(ptr(job, 0), 0x188);
     if (handler == (void *)workshop_deliver &&
-        (good >= PLANKS || good == TALLOW || (good == 33 && producer_id(job) == 1059))) {
+        (good >= PLANKS || good == TALLOW || (good == 33 && third_input(producer_id(job)) == 33))) {
         u32 slot = industrial_slot(producer_id(job), good);
         if (!slot || (slot == 0x36 && word(job, slot)))
             return 0;

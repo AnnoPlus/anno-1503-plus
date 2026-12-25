@@ -4,6 +4,302 @@
 
 [Phases 3 and 4](phase-3.md) are in single-player testing. Multiplayer qualification is still open. Target the English Steam History Edition build 13895867 on every PC. Do not mix Plus versions.
 
+## Underfort with one and two greengrocers
+
+Lab2, 25 December 2026. Loaded `prestock 1225 145418` twice on profile `plustest52`. The control had a butcher at (714, 748) and a greengrocer at (714, 749). For the second run, built one more greengrocer at (728, 749) beside the existing road before the first full measurement window. No road or production changes. Used [the shopping recorder](lab.md#comparing-food-stands) for six complete game minutes in each run, ending on municipal pulses 30, 45, 60, 75, 90 and 105. Both runs had 158 residents in the same 18 homes.
+
+| Observation | One greengrocer | Two greengrocers |
+| --- | ---: | ---: |
+| Filled orders at original greengrocer | 147 | 60 |
+| Filled orders at new greengrocer | — | 119 |
+| Filled orders at butcher | 20 | 22 |
+| All filled food orders | 167 | 201 |
+| Short orders | 0 | 0 |
+| Home receipts | 159 | 205 |
+| Receipts in the three homes at y = 763 | 13 | 21 |
+| Homes with at least one receipt | 18 | 18 |
+| Underfed homes at minute boundaries | 0 | 0 |
+
+The new counter took some demand from the old one. Total home receipts rose by 46, about 29%. These counts measure individual foods received, so they cannot establish tonnes consumed, unique trips or profit. A receipt can arrive in a different minute from its purchase. This is one small-town comparison. There was no observed hunger or loss of coverage to justify increasing stand radii. Test longer with larger settlements and a covered Town market before changing capacity. The normal-speed review saves are `onestand 1225 145929` and `twostands 1225 150311`.
+
+## Original fishing hut and forester restored, 25 December 2026
+
+Reloaded Underfort on Lab2 and checked both original models at the water and in the woods. Compared model records and their texture bytes between the stock installation and all three installed Plus archives. Each archive matched all 72 forester frames including timber stacks and 12 fishing hut frames. All three states of both construction icons matched in each of the three menu atlases after accounting for the shifted frame numbers. The guide uses separate illustrations. The following two earlier art trials are historical. Save files use the currently installed art.
+
+## Earlier shoreline and woodland artwork, 25 December 2026
+
+Lab2, solo, profile `plustest52`. Reopened Underfort with the redesigned huts. The 3 × 4 fishing hut at (707, 742) kept the road connection. The audit found 13/13 producers connected. Rotated the camera around the shore at full zoom and inspected the front and back of the foresters. The braces reach the water in the seaward view and the bank hides the lower posts from inland. The test covers this stretch of shore. Try steep banks and other orientations on new islands as well.
+
+The earlier build tested continuous pier supports on the replacement art. Those checks and the source sheet were retired with the replacement models.
+
+## First districts, mineral regions and redesigned huts, 25 December 2026
+
+Lab2, solo, English Steam build 13895867, profile `plustest52`. The open Spice Coast world was preserved as `preurban 1225 132126`. After installing Plus, the game reloaded it and ran at 1.00× for a 15.6-second sample with 308 and 407 residents in the two rival towns. The later checkpoint is `urban 1225 132602`.
+
+Underfort had an occupied player district. Open a market hall and advance through the lower ledger to the mineral survey, then choose **District census**. The first reading was 18 occupied homes, 158 residents and 70% meeting food targets. A separate live household count verified the first two figures. The percentage can change with shopping and population. Use `census 1225 132819` to revisit the town before the fishing hut.
+
+The fishing hut at (707, 742) started without a road. Completing the connection at (711, 743) and (712, 743) took the road audit from 12/13 to 13/13. Load `huts 1225 133034` to inspect the shore and nearby foresters. The boat, both build buttons and selected production panels were visible. Automated checks decoded all three zoom levels in each archive, including the new hut views, and verified the timber stack still has five stages per direction.
+
+The mineral test covers all six generated climates, both fertility settings, grain on and off, and an unknown pattern. It checks that existing deposits remain valid and only empty ground receives additional sites. Still open are usable extraction sites across seeds, repeated deliveries, every coastal orientation, large districts and multiplayer. The 535 interface states are offline renders. The two live market pages were checked manually.
+
+## Rival budgets and freight, 25 December 2026
+
+Lab2, solo, profile `plustest52`, accelerated simulation. Opponents used normal prices, construction costs, roads and deliveries. The recorder measured elapsed simulation time separately from the wall clock. These runs do not establish multiplayer synchronization.
+
+The first forecast build ran North Wind from a fresh start for 187 simulated minutes (`north 1225 120733`). The three main towns ended with 302, 120 and 413 residents and no underfed homes in the last sample. Rival 2 never left Pioneers. No town reached Citizens. The first build also required bricks in reserve to consider paving. The revised build checks the cash budget, tools and staple stocks without requiring bricks for that gold purchase.
+
+All three comparison runs started from `north 1225 105922` and recorded 30 simulated minutes. Each used the same any-side cart access rules. Clock start offsets and game decisions can vary. The operating balance covers seconds 1,180 to 1,780, including both islands. It estimates retail sales less building charges, excluding trade, shipping and construction. The table shows the first Citizen time after recording started and the end state of Rival 1.
+
+| Planner | First Citizens | Citizens | Total residents | Treasury | Operating balance (gold/min) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Earlier planner | 7 min 00 s | 127 | 329 | 11,034 | −183.0 |
+| Revised forecast | 7 min 30 s | 97 | 313 | 17,175 | −143.1 |
+| Revised repeat, `planagain 1225 121324` | 7 min 02 s | 84 | 314 | 14,637 | −143.3 |
+
+The revised planner retained more cash and fewer Citizens in this sample. Rivals 2 and 3 stayed at Settlers. A live road survey found 102 of 102 connected producers over five islands. One stone tile appeared on island 0 between minutes 23 and 25. Each of four toolsmiths had repeated output drops of at least half a tonne. The recorder also flagged overdue school books and a timber shortage at a sawmill. A connected road cannot guarantee supply or promotion. After the recording the game stalled during saving, with the main thread waiting in Proton's X11 display code and the DXVK submit thread waiting in XFindContext. The recorded comparison is separate from the repeat checkpoint.
+
+A fresh Spice Coast game on the revised build ran 185 simulated minutes at 63.74× measured speed (`spice 1225 121648`). Rival 1 reached Settlers 28 min 26 s into recording and Rival 2 took 164 min 50 s. The recorder started about two minutes into the world. Rival 2 had a tavern but lacked a chapel and a distillery for much of the run. Both appeared before the first promotion. Nine stone tiles appeared on Rival 1's main island. A road survey near world minute 182 found all 53 producers connected. The towns ended with 308 and 263 residents and no underfed homes in the final sample. Neither reached Citizens. The last ten minutes of retail sales minus building charges averaged −93.0 and +47.8 gold/min respectively. Neither met the full three-hour target.
+
+The installer and handbook share all 75 production rows and 31 operating cost overrides with the planner. The values match the previous build. Tests cover a two-mill pause and restart, reserved pickups, stock projections, multi-input demand, purchase gates, cash limits, bridge avoidance and incremental paid paving. The installed workshop placement tests kept their original instruction budget. These checks do not imply that every opponent makes a profit or that every shortfall is recoverable.
+
+A later reload of North Wind on the regular clock exposed a coastal road problem. On island 23 a new tobacco plantation at (253, 933) and processor at (258, 936) shared the warehouse road but could not reach an inland hall. The problem persisted for six simulated minutes. The layout is saved as `coastgap 1225 122017`. The route around the fields took nine steps including five existing road tiles. The old repair search stopped at eight. The final patch allows up to twelve steps within the same 21 by 21 survey, with one normal road order per decision.
+
+With that change the AI built the four missing dirt tiles in order at (254, 929), (255, 929), (256, 929) and (256, 930), leaving all the adjacent tobacco fields in place. The island went from 16 to 20 dirt tiles and from one connected producer out of three to three out of three. The live survey then counted 103 connected producers across five islands. Both new buildings also had output drops before completion. The road test measures continuous access to an inland hall. A nearby processor or warehouse can still collect without it. The repaired checkpoint is `coastfix 1225 122450`. The regular clock ran at 4.00× during the road test and 1.00× before saving. In that last recording Rivals 1 and 3 had 112 and 28 Citizens respectively.
+
+## All-side cart collection, 25 December 2026
+
+Lab2, solo, profile `plustest52`. Replayed `north 1225 103657` twice, for 3,600 simulated seconds each. The control already had the new frontage data and priority scoring. The game still registered worker entrances as freight stops in that build. The second build registered stops on the inside of road-facing edge tiles and included the small hall upgrade decision. No additional roads were required at the two toolsmiths. Neither town changed its number of small or upgraded inland halls during the recording.
+
+| Toolsmith | Control, 63.08× | New freight stops, 59.47× | Final bin with new stops |
+| --- | ---: | ---: | ---: |
+| 283, 285 | 0 | 46 | 0.8 t |
+| 283, 400 | 0 | 28 | 0.5 t |
+
+Counts are sampled output drops of at least 0.5 t. They show repeated collection. They do not measure delivered tonnage or individual cart trips. Both control bins ended at 5 t. The named checkpoints after these recordings are `edgecontrol 1225 113219` and `edgefreight 1225 113654`.
+
+Also replayed `north 1225 105922` for 1,800 simulated seconds at 63.58×. A road audit during the run found routes for all 102 producers across five towns. The farm at (255, 241) had six observed drops and ended with 1.2 t of carrots. Its town reached Citizens at +420 s and had 127 Citizens at the end. The other rivals remained at Settlers. Checkpoint after the run is `edgeveg 1225 113808`. The control and later replay use different worlds, so the Citizens result alone cannot establish what caused advancement.
+
+In the player town on the regular clock (F5 measured 1.00×), the dirt road tool no longer displayed the producer entrance markers. Placed a rotated sheep farm at (724, 730). The panel displayed `Road?` both without a road and with an isolated road tile. Joining the road to the network cleared the warning and brought the road audit from 11/12 to 12/12. At F7 (4.00×) the farm showed two output drops in 151 simulated seconds. Load `regedge 1225 114213` to inspect the connected farm. The live panel survey follows streets within 16 tiles of the building centre. If a road continues outside the survey, the panel leaves the status undecided. Use `./lab roads` for the whole island.
+
+The hall upgrade purchase was exercised in the native fixtures. No second cart upgrade was observed during these replays. Multiplayer and full-game progression remain unverified.
+
+## Rival cart access, 25 December 2026
+
+On Lab2, load `north 1225 103657` under `plustest52` to reproduce a pair of stalled toolsmiths. Before the entrance fix both had a continuous street beside the building, 5 t of finished tools and room in town storage. Neither showed a pickup across 123 and 100 observed minutes respectively. The road touched the blank side of each workshop.
+
+Replaying that save with the entrance fix for 3,600 simulated seconds at a measured 62.09× yielded the checkpoint `fixedcart 1225 104436`. The first rival added three road tiles along the east edge to the street south of the toolsmith. The second rival reached an east entrance from the north. No buildings or fields were removed by the repair.
+
+| Toolsmith tile | Output drops of at least 0.5 t in the replay | Final bin |
+| --- | ---: | ---: |
+| 283, 285 | 20 | 1.0 t |
+| 283, 400 | 37 | 0.1 t |
+
+These are sampled changes in the workshop bins. Production and collection can occur between samples, so the drops show that collection resumed. They do not give an exact cart count. The observer made no purchases, placed no roads and added no stock.
+
+A fresh 11,220-second North Wind game with the same door rules reached a measured 62.43×. At minute 182 the map audit found paths for all 85 producers to an inland market hall. Each of the three toolsmiths moved tools. Two vegetable farms and a grain farm still had persistent pickup warnings at the end. Road access alone did not guarantee timely collection. This test also exposed an empty housing slot in a new warehouse town. The first rival kept opening more ports. The subsequent build checks for actual houses and lands the remaining building supplies at the first port.
+
+### Comparing access from any side
+
+The read-only `./lab roads` check compares the existing streets with a hypothetical loading point at every edge tile. The snapshots below use the same maps, buildings, rotations and roads for both calculations. A shorter path need not mean a faster delivery. These are geometric comparisons, with no change to in-game entrances or arrows.
+
+| Map at approximately 180 simulation minutes | Connected by current entrances | Newly connected | Shorter routes | Total tiles saved |
+| --- | ---: | ---: | ---: | ---: |
+| Spice Coast | 57/57 | 0 | 17 | 22 |
+| North Wind | 101/101 | 0 | 32 | 37 |
+
+The later Spice Coast run saved as `spice 1225 105545` at 11,220 seconds. Both rivals reached Settlers and neither reached Citizens. The first rival founded a warehouse on island 7 and added an inland hall. No spice delivery reached an occupied house. The test driver stopped on the rating screen after saving. We checked the complete simulation trace with `./lab review`. The new settlement had less than ten minutes of accounts, so the first rival lacks a final cross-island balance.
+
+Load `north 1225 105922` for the North Wind run, or `tradecart 1225 110102` for its continuation. Two rivals founded ports, built inland halls and planted spices on island 8 and tobacco on island 23. The observer saw spices unloaded at the first rival’s home port. The other ship carried tobacco leaf, but a household sale of processed tobacco was not verified. During the run a shipyard had a disconnected stub. By the late snapshot its road was connected. The subsequent build added the two shipyards and two cannon workshops to the explicit footprint and entrance tables. That build reloaded North Wind at a measured 1.00× and saved the observer game as `regularcart 1225 110421`.
+
+| North Wind rival | Settlers at the end | Balance in the final ten minutes, gold/min | Missing deliveries at Settler homes |
+| --- | ---: | ---: | --- |
+| 1 | 315 | −85.2 | Vegetables |
+| 2 | 300 | −13.2 | Church, tobacco or spices |
+| 3 | 315 | +26.6 | Tobacco or spices |
+
+None reached Citizens. The first rival’s farm at (255, 241) had a continuous road and 7 t of carrots still in the building. A market hall and enough storage are necessary, but cart scheduling and route length can still limit collection. The snapshots compare geometry only and cannot show how changing entrances would affect simultaneous pickups or progression.
+
+## Rival planning and three-hour survival, 25 December 2026
+
+Lab2 ran the English Steam build 13895867 under Proton. These fresh single-player games used the harder rules. Settlers and Citizens again need the stock 0.5 tavern ration. A distillery at full efficiency needs 2 t of potatoes and two minutes for 1 t of spirits. The stand and market unlock fixes remain. The observer stayed at sea and made no purchases, gifts or population edits.
+
+Each map ran for 11,220 simulated seconds. Load `spice 1225 090621` or `north 1225 090953` under `plustest52` after a regular Steam launch. These are observer saves. The camera starts with a ship and the player has no town. North Wind reloaded at a measured 1.00× with the same rank counts in all three towns. The follow-up checkpoint is `regularai 1225 091200`.
+
+| Map | Rival | Final Pioneers | Final Settlers | Vegetable farm additions | Peak Settler homes with vegetables | Final gold | Last 10 min, gold/min |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Spice Coast | 1 | 0 | 345 | 7 | 0 | 4,974 | -29.5 |
+| Spice Coast | 2 | 0 | 345 | 7 | 0 | 4,776 | -16.2 |
+| North Wind | 1 | 0 | 345 | 7 | 18 | 4,144 | -10.6 |
+| North Wind | 2 | 24 | 270 | 9 | 0 | 3,406 | -73.7 |
+| North Wind | 3 | 88 | 150 | 8 | 0 | 32,381 | -42.2 |
+
+All five rivals retained Settlers for the final sample and stayed inhabited for at least 182 minutes. None reached Citizens. All five lost money on operations during the last ten minutes. Spice Coast ran at 63.83× and North Wind at 62.38×.
+
+The [three-hour target](lab.md#comparing-rival-economies) requires continuous habitation, retained Citizens, positive cash and a positive operating balance. Gold/min estimates sales less upkeep across the rival’s islands. Trade and construction also affect the treasury. Farm additions count observed increases in the building count and can miss very short-lived farms. The records do not identify the command that removed a farm.
+
+The first run with the restored recipe and new planner (`spice 1225 085435` and `north 1225 085826`) recorded 62 vegetable farm additions on Spice Coast and 66 on North Wind. The revision spaces out retries and looks for surviving beds before planting more. Both Spice Coast towns supplied a church and a school to 23 Settler homes at peak. Neither recorded vegetables in stores. North Wind had orders for carrots, salt and spices at all three ports in the same live inspection. Posting a bid alone cannot guarantee a shipment.
+
+Across both maps the count fell from 128 to 38 farm additions. Only North Wind seat 1 recorded purchases of vegetables (1.50 t of cabbage). The third North Wind rival sold 0.074 t of potatoes despite finishing with over 100 t in stores. That town sold 0.363 t in the earlier run. The report now shows purchases separately and flags less than a tonne of potato sales with at least eight tonnes in stock. No occupied Settler house recorded tobacco or spices. Check farm removals, overlapping food deliveries and viable overseas suppliers before judging any upgrade costs.
+
+These are individual runs. The native controller can change placement and timing between starts. The fixture tests verify the paid cart road command and blocked routes. The live recordings do not establish which road tiles this planner built. Multiplayer remains untested.
+
+## Food counters and supply timing, 25 December 2026
+
+Lab2 used the English Steam build 13895867 under Proton. These were accelerated solo games with ordinary building commands. No inventory or population edits were used. The runs below supersede the earlier unlock schedule in the historical notes.
+
+### Rival towns
+
+The earlier two maps had three towns with no food counter and two with an immediate Aristocrats' market. Replaying those recordings through the revised lab flagged all five cases. In a first retest all five reached Settlers. A second build allowed a surplus-producing rival to add a second distillery and let the AI order a paper mill as soon as it unlocks. The table shows fresh games on this second build, in profile `plustest52`.
+
+| Map and checkpoint | Seat | Fish, game and potatoes sold (t) | Final Pioneers | Final Settlers | Estimated gold/min, last 10 min |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| North Wind · north 1225 051158 | 1 | 73.09 | 168 | 0 | +52 |
+| North Wind · north 1225 051158 | 2 | 127.24 | 72 | 300 | +215 |
+| North Wind · north 1225 051158 | 3 | 75.73 | 168 | 0 | +42 |
+| Spice Coast · spice 1225 051347 | 1 | 207.16 | 64 | 330 | +130 |
+| Spice Coast · spice 1225 051347 | 2 | 137.19 | 56 | 225 | +78 |
+
+North Wind ran for 60 game minutes and Spice Coast for 90. Each town built both basic food stands. None opened a covered market early or showed a home below half a ration in the samples. North Wind seat 2 and Spice Coast seat 1 each built a second distillery. Estimated operating balances exclude trade and construction. Several treasuries fell despite positive recent operating balances.
+
+No rival reached Citizens. North Wind seat 1 stocked spirits but never built a tavern. Seat 3 had a chapel and tavern but stayed at Pioneer. The two towns that passed 240 Settlers never held the church bill of 4 t cut stone and 2 t glass together. Neither Spice Coast town recorded a qualifying Citizen diet at a Settler house. Placement and deliveries remain variable between runs.
+
+### Underfort
+
+From `underfort 1224 210004` in `plustest52`, both one-hour trials started with 120 Pioneers and 45 Settlers. Neither had a home below half a ration. The control had two potato farms and no distillery. Only 4/256 t of spirits remained in the tavern throughout. The town finished with 144 Pioneers and no Settlers at −16.7 gold/min (`settledqa 1225 050913`).
+
+With a distillery built at (718, 743), the town produced 58.7 t of potato spirits, retained all 45 Settlers and averaged +44.2 gold/min (`distilledqa 1225 051521`). The earlier recipe retained 30 Settlers at +25.6 gold/min in the same test. Both the recipe and demand changed between builds. The added building cost is outside these estimates.
+
+The distilled checkpoint reloaded in a fresh Steam session at measured 1.00× speed. All five observations showed 120 Pioneers and 45 Settlers. The follow-up save is `underfortqa 1225 051915`.
+
+### Citizen upkeep and service
+
+Both recordings used `costpanel 1225 004210` in `anagnose`. They began after setup with 208 Pioneers, 75 Settlers and 123 Citizens. Account figures use observed cycles, exclude construction and trade, and include 45 gold/min for the uninhabited second island in the last column. The saves were made after recording and can show later balances.
+
+| Checkpoint | Added distilleries | Final Pioneers / Settlers / Citizens | Main island sales/min | Main island charges/min | Both islands net/min |
+| --- | ---: | --- | ---: | ---: | ---: |
+| cityqa 1225 051611 | 0 | 288 / 0 / 0 | 369.7 | 601.0 | −276.4 |
+| pairedqa 1225 051703 | 2 | 248 / 15 / 112 | 494.1 | 616.0 | −166.9 |
+
+The two distilleries at (730, 760) and (713, 741) made 18.5 t over 12 game minutes. Both taverns were empty together in 148 of 179 samples. In the control the bins were empty in all 178 samples. In a separate read of the homes during each trial, tavern service was the lowest service in 205 of 205 negative service observations in the control and 141 of 141 with distilleries. These are repeated observations, not distinct homes. No home was recorded below half a ration. Books were overdue throughout the two-distillery recording. The older city had no printing press. Moving an unlock does not add an existing factory or restock a school.
+
+Both branches ran out of cash. The main island included eleven main market buildings, two taverns, two upgraded chapels, a church and several industries with stalled deliveries. The brickworks lacked charcoal for two minutes and the tobacco workshop lacked leaf. The next comparison should supply the school, verify the tavern delivery routes and pause idle production one change at a time. This test does not justify reducing operating charges across the board.
+
+## Economy and logistics, 25 December 2026
+
+Lab2 ran the English Steam build 13895867 under Proton with the local Phase 8 changes on top of `9f7638a`. All results below are solo. Accelerated recordings used the temporary 16-step clock at F7 (about 64×). The player tests branched from existing development saves. The rival tests started fresh worlds with the human ship offshore. No inventory or treasury was edited. Promotion is manual for the human player.
+
+### Player towns
+
+Each estimate averages recorded retail income minus building charges over 15 accounting cycles per budget minute. It excludes construction, trade and ship expenses. Treasury is separate. A player with two islands has one treasury and two sets of building charges.
+
+| Starting save | Intervention | Game minutes | Population at start and end | Gold/min | End checkpoint |
+| --- | --- | ---: | --- | ---: | --- |
+| pioneer 1224 204845 | None | 30 | 144 → 144 | −8.2 | initial 1225 014215 |
+| underfort 1224 210004 | None | 60 | 165 → 144 | −16.8 | settled 1225 014343 |
+| underfort 1224 210004 | One potato distillery | 60 | 165 → 158 | +25.6 | distilled 1225 014736 |
+| costpanel 1225 004210 | None | 12 | 409 → 288 | −272.4 | citizens 1225 013618 |
+| costpanel 1225 004210 | Two potato distilleries | 12 | 369 → 302 | −278.7 | paired 1225 014900 |
+
+Use profile `plustest52` for the first three rows and `anagnose` for the last two. The named checkpoints come after the recorder stops. Saving a running world takes time, particularly with the accelerated clock.
+
+Underfort began with 120 Pioneers and 45 Settlers in each run. Both branches had zero homes below half a ration throughout. Without a distillery the tavern stayed empty and all Settlers were gone after 15:26. The distillery at (718, 743) made 29.7 t of spirits and the town kept 30 Settlers. For a comparison that removes the difference in setup time, the common clock window from 2:00 to 60:00 gave −17.5 and +25.4 gold/min respectively over 859 cycles per branch. One pair of runs cannot establish a universal ratio of taverns to distilleries.
+
+After restarting Plus with the regular clock, the distilled checkpoint retained 128 Pioneers and 30 Settlers across 18 observations at 1.00× speed. The follow-up save is `regular 1225 015158` in `plustest52`.
+
+The two-island test recorded a charge of 45 gold/min for the uninhabited port alone. The main town had no working drinks chain in the baseline, no books and no printing press. All 179 samples had empty tavern bins. Books were overdue in 139 samples. In a separate replay, the tavern had the lowest service reading in all 456 Settler and Citizen home observations with a negative service factor. These are repeated observations of the same homes. The book penalty capped the food score at 104, which gave a neutral food factor in the observed tables. Adding two distilleries produced 11.9 t of spirits but left both taverns empty in 148 of 179 samples. Neither run retained Citizens. The second recording started later with less cash and fewer people, so it only tests whether those additions were sufficient for recovery.
+
+### Rival towns
+
+| World and checkpoint | Duration | Settlers reached | Citizens reached | Stored food without a counter |
+| --- | ---: | ---: | ---: | --- |
+| North Wind · north 1225 013918 | 60 min | 1 of 3 | 0 of 3 | Rivals 2 and 3 |
+| Spice Coast · spice 1225 014112 | 90 min | 1 of 2 | 0 of 2 | Rival 2 |
+
+Both saves use `plustest52`. The two towns that reached Settlers recorded building 1324 (Aristocrats’ market) four seconds after their first observation. Neither had any Aristocrats. The other three never recorded an animal stand, produce stand or combined market. They had zero recorded fish, game and potato purchases despite sustained episodes of underfed households alongside at least 6 t of game or fish. Check the original AI's starting building selection and the Plus recovery path. In `agriculture_ai.h`, `market_shop` requires an existing meat or produce stand to select a site for its partner. A town missing both needs a separate way to establish its first counter.
+
+### Production and upper ranks
+
+The native fixture withheld the last stock unit of each of three inputs at a brewery, smokehouse, fish salter, printing press and furniture workshop. All 15 interruptions preserved the remaining inputs for 60 more work steps. Restoring one unit completed the expected minute of output. Additional fixtures test all four promotion baskets against all six overdue flags and run one-hour supply budgets across the 200/201 wealthy and 150/151 Aristocrat thresholds.
+
+Two progression risks deserve a separate playtest. The smokehouse and fish salter unlock at 25 Settlers but local barrel production starts at 120. A cheese route can satisfy the processed group without barrels. The first Citizens need school books while the printing press requires 120 Citizens. At full output a single press makes 60 t per hour, equal to four teaching buildings' demand with nothing left for promotions. Check imports and the race to 120 Citizens before changing prices. The fixtures do not establish sustainable live Merchant or Aristocrat economies. No uninterrupted Pioneer-to-Aristocrat playthrough was achieved.
+
+## Town market and construction buttons, 25 December 2026
+
+The current Town market uses a single 4×4 definition. The 3×3 results below describe the previous build. On Steam under Proton at 1920×1080, the new market occupied (724,763) through (727,766). Placement took 4 tools, 10 timber and 6 bricks. The test town had a paused charcoal burner and paused brickworks. After restarting the burner and one brickworks and switching the brick order to buying, warehouse stock reached 14.2 t before placement. The farm's planting shortcut refilled vacant beds. The separate `plaza 1225 000235` save reloaded with all 16 tiles occupied and the food counter panel working. The market was visible at all three zooms.
+
+The construction review included Squares and Streets, public buildings, farms, workshops and mines. The installed tests compare the native button rims and coverage of the four stalls, three markets, school and university across both sidebar sizes and all three button states. The production tests check contact between each input icon and its connector, including the first opaque row. All 15 lab checks passed with 437 interface states across 27 panels. Seven handbook tests passed. This run covered single-player only.
+
+## Production panels, 24 December 2026
+
+All 15 lab checks passed, including 434 preview states across 26 panels. In the English Steam build under Proton at 1920×1080, the vegetable farm showed three joined outputs and the planting button. The fish salter showed three joined inputs. The potato distillery showed 2 t of potatoes and 1 t of spirits over 2:00. A newly placed chicken farm showed a gold + beside grey straw, plain grain, joined eggs and poultry and an 8:00 interval. The test save is `recipes 1224 232941`. Supplied livestock variants and the compact sidebar were checked in preview.
+
+## Markets, materials and schools, 24 December 2026
+
+On Steam under Proton at 1920×1080, the town market occupied tiles (720,763) through (722,765). The build deducted 4 tools, 10 wood and 6 bricks. All four department tabs opened. Turning off pastries set only bit 19. Saving and reopening preserved the selection. Switching the offer back on cleared the bit. The final tab design omits a hover caption that left a blank rectangle over the selected button.
+
+After the paving correction, I reopened the town in the separate Steam Plus installation. At full zoom the stalls sat on the 3×3 paving and a pedestrian and cart were visible at the street edge. At the wide zoom the selected market showed the household search area. Double-clicking a greengrocer extended the highlight to the other greengrocer's district. The Town market excluded the specialist stands.
+
+The live town contained one Town market. The installed AnnoWelt selection loop was also tested in an emulator with two Town markets, one Grand market, one Aristocrats' market, duplicate butchers, the other three food specialists and a stock stall. Each large market returned all four market positions. Each specialist returned only its own kind. The archive test checks the front paving depth in all four orientations at every zoom in all three catalogues. Still verify the combined outline of several large markets in a live town.
+
+The distillery at (713,757) took in potatoes, showed the bottle and a two-minute output interval, and produced a tonne that reached local storage. The bar agreed with the city's inventory, including 23 t of nails. The simulation tests cover foreign-town visibility, a required material at zero, all ten stock labels and switching away from a town.
+
+The material bar test reopened the same town with nine visible materials. With marble still locked, the planks followed the bricks and the population followed the furniture. Selecting a house plan placed the timber cost below the timber count. Cancelling restored the single row. The installed frame tests cover both UI scales, all ten slots, noncontiguous unlocks, placement and foreign towns. The texture checks compare the native bevel and check for variation in the exposed background on both atlases.
+
+The three installed catalogues use the same 5×4 school lot, masks and entrances for both stages. The university is 6×5. The live test inspected an existing school. Still test an in-place school upgrade in a fresh settlement, construction of both late markets, walking distances and delivery counts across a range of population densities, and multiplayer save/reload. The earlier test world contains older building placements and is unsuitable for measuring new-game progression.
+
+## Freight roads, 24 December 2026
+
+**Local single-player check.** English Steam 13895867 under Proton, separate Plus installation. In a developed town, use Squares, Streets to pave a two-by-two block and one isolated street tile. The read-only movement sample compared displacement to the current native velocity and elapsed simulation ticks on straight segments within a tile. Median freight speed relative to baseline was 0.90 on dirt (1,964 observations), 1.15 on the single paved tile (only two observations) and 1.35 on the avenue (48 observations). Resident walkers remained within rounding of 1.00 on all surfaces. These are movement samples from repeated trips, not independent deliveries or a throughput benchmark.
+
+The new town charge went from zero to one gold on the fifteenth pulse. After a normal-speed manual save and reload, all five paved tiles remained. The display cache reset and the bill returned at pulse 75. Local checkpoint **roads 1224 213002**, profile **anagnose**. The C fixtures exercise separate districts, partial blocks, boundaries, town accounts and demolition. The installed DLL test covers moving and stopped workers, the 16-bit clock wrap and pier exclusions. Future tests include LAN, delivery times across alternate routes and early-game profitability.
+
+## First Harvest after the household changes, 24 December 2026
+
+**Fresh start to Settlers.** Local development build based on `9f7638a` with the pending growth, economy and artwork changes, English Steam build 13895867 under Proton. Underfort used seed 1602, 50,000 starting gold and no opponents. The test used normal construction, traders, road deliveries and the manual promotion button. A read-only town and terrain inspection helped choose sites. No stock, money, population or promotions were granted.
+
+The regular executable ran up to F7. The recorder started at 2:07 and collected 534 samples through 38:06 without a gap or a home below half a ration. Times are the first observations on the world clock, rounded down. The small town can live off the initial fish for part of this test.
+
+| Time | Milestone | Gold |
+| --- | --- | ---: |
+| 6:42 | First Pioneer house | 49,008 |
+| 16:54 | Crossed 125 Pioneers | 48,002 |
+| 18:03 | 144 Pioneers in 18 homes | 47,913 |
+| 36:45 | First manual promotion, eight Settlers | 43,017 |
+| 38:06 | 136 Pioneers and 15 Settlers | 43,073 |
+
+The first promotion preceded any salt in recorded city stock. The home had leather, cloth, tavern and chapel coverage. The promotion rule averages eligible goods and tavern supply, so a missing salt delivery alone does not veto an upgrade. Review that trade-off before making salt a hard gate. A different layout and strategy make the earlier 50:27 promotion an unsuitable baseline for measuring a code change.
+
+### Delivery and interface findings
+
+- Both initial foresters retained roughly 5 t while town wood fell to 1 t. Extending roads along the warehouse and huts preceded renewed collection. Test entrances separately from [road speeds](design.md#road-upgrades). Later the town reached its 90 t wood limit. Replaying the same trace after resetting pickup timers at full capacity removed four forester warnings. The hunting lodge still showed a 1.12 t pause followed by a reduction at +375 s, and the tannery ran out of hides.
+- The crowded potato farm with planted fields showed 71% spirits and 0% potatoes at inspection. A second farm built on open pasture without planting fields showed 0% spirits and 17% potatoes, followed by potato deliveries. Compare identical sites with partial and full planting before changing yields. Check whether automatic planting leaves room for pasture.
+- The residence panel can show 3/3 with a disabled arrow. Three dishes alone do not prove protein coverage. Check the existing food detail view for missing groups, then test a small native protein indicator beside the bar. No UI change was made during this run.
+
+### Accelerated replay
+
+Loaded the saved town in a separate [solo clock session](lab.md) with 16 simulation steps per update. The clock restarts on load. The two recording windows below have a gap between them and exclude loading and saving.
+
+| Test | Simulated time | Wall time | Effective speed | Result |
+| --- | ---: | ---: | ---: | --- |
+| No player actions, F7 | 60 min | 56.3 s | 63.91× | 889 samples, 136 Pioneers and 15 Settlers throughout. Gold went from 43,180 to 42,570, including trading. |
+| Manual upgrades at F8, then F7 | 90 min | 184.9 s | 29.20× | 1,336 samples. Peaked at 112 Pioneers and 60 Settlers, ended at 120 and 45 with 44,156 gold. |
+
+Both windows had zero recording gaps within the window and no home below half a ration. The second window lost an occupied Settler house at +25:30. The remaining three houses dipped to 37 Settlers before recovering to 45. Cloth, leather, tavern and chapel histories were present at the drop. Salt, school and church histories were absent. Presence alone does not measure adequate supply. Replay the loss at regular speed, record individual service levels and check the growth decision before adjusting difficulty.
+
+A 2,950-second window starting at +40:00 averaged an estimated **+29.4 gold per budget minute** in retail receipts less building charges, excluding construction and trade. The warehouse ended with 90 t of game and under 1 t each of fish and potatoes. Check why individual homes miss protein while the town has game. Track the stand and shopper deliveries separately.
+
+Replay on the test PC with profile `plustest52` and the matching local build. Use `pioneer 1224 204845` for the farms, `settlers 1224 205340` for the first promotion and `underfort 1224 210004` for the later town. All three are separate F5 saves. After exiting the accelerated session and restarting normally through Steam, the Underfort checkpoint reloaded with 120 Pioneers and 45 Settlers. A separate clock check measured 1.00×.
+
+### Spice Coast and North Wind retests
+
+With the shortened catalogue, the test driver initially selected First Harvest for the Spice Coast case. The ship had 50 t fish, there were no rival towns and the trace remained empty. The menu still includes two header rows. Removed the one-row offset and verified Spice Coast by the 25 t potato cargo and the two AI settlements. The player ship stayed idle.
+
+- **Spice Coast opening.** The recorder was interrupted after 3,453.8 simulated seconds at 64.00×. The game continued. Both rivals reached Settlers, with populations of 288 and 308 at the last sample. Neither had Citizens.
+- **Separate 30-minute follow-up.** 63.99× over 28.1 seconds. Each rival went from zero vegetable farms to at least one and back to zero within 30 seconds. This happened three times per rival. No occupied Settler home registered vegetables, salt or a Citizen diet during this window. Check placement, field planting, demolition and replacement before changing AI budgets. The final ten minutes averaged roughly −88 and +2 gold per budget minute before construction and trade. The towns ended with 5,368 and 3,714 gold. The later checkpoint is `spice 1224 210331`.
+- **North Wind.** The corrected automated case completed 15 game minutes at 63.97×. Three rival towns reached 88, 112 and 72 Pioneers. The driver verified `north 1224 210411` and returned to the test profile.
+
+No game crash was observed. These runs do not establish progression to Citizens or later ranks, long-term solvency, parity between accelerated and regular play, or multiplayer stability.
+
 ## Expanded production yards
 
 In Ore Monopoly on the test PC, all eight new buildings fit around one industrial district. The placement preview rejected a smokehouse over an occupied chicken farm. A rotated sawmill occupied three by four tiles and accepted timber via its new road. The archive checks cover all three zooms and the AI placement tests include both orientations of rectangular buildings.
@@ -577,3 +873,13 @@ The first live escort test showed that the small trader discards gun counts. The
 **Installed code exercised in isolation.** The cargo fixture runs the installed simulation routines under emulation. Two distinct hulls shared one reserve and landing target, with a skipped trip and restored cargo. A ship exhausted all 24 volleys and could still move. An empty magazine stayed empty after reloading. A reserve, foreign ownership and missing materials each prevented a withdrawal. The test covered one pair of repair materials across five steps and a reload, a missing escort, an escort sailing away, an empty escort, a supplied escort, a lost escort and manual withdrawal. It exercised successful and rejected purchases and sales for 81 goods. The world tests checked all eight sea combinations in both solo and LAN scenarios. Chromium checked both installed charts, the resource toggle, P3 import and the existing interface previews.
 
 **Still open.** Repeat on separate LAN PCs, under Windows and at compact resolutions. Exercise actual naval combat through a blockade, a lost escort, shipyard repair and relief. Check a sustained campaign on more seeds. The automated firing and convoy tests alone do not establish live combat balance or multiplayer synchronization.
+
+## Neighborhood shopping and coastal surveys
+
+The first full minute observed in Underfort showed 20 filled food orders, zero short orders and 12 receipts at homes. The hall matched the event counts. Each count covers its own location within 24 tiles. There is no shopper identity link and an unsuccessful search that never reaches a stand cannot generate an order. Compare one market against two before changing service radii or capacity.
+
+Two transient windows per city reserve 48 KiB plus a 16-byte header. Each accepts 4,096 events per game minute. A busier minute reports **Too many orders**. A reload starts counting again. Offline tests cover partial and refused purchases, candidate checks, boundary distances, overflow, turnover and receipts.
+
+The [starting coast check](lab.md#starting-coast-checks) passed 378 of 378 landfalls across six seeds, three layouts and three climate and island-count pairings. Each offered space for separate clay and stone sites with a road margin within 24 tiles of shore. The check uses land masks. Slopes, forests, port construction and cart paths need in-game checks. A ship in First Harvest revealed the clay bonus off an unclaimed prairie island before settlement.
+
+At 1920 × 1080 the original background only cleared its first 999 pixels. Reproduced stale carrots, apples and clay over water, then moved all seven cells inside that region. After rebuilding and loading the scouting save, checked five northern crops, six prairie icons including clay, seven jungle icons including clay and five steppe icons including stone. The full row cleared over water and the clay icon disappeared on returning to northern land. The live preview check matched both produce sprites. Other screen sizes and high-tier material layouts still need visual playtests.

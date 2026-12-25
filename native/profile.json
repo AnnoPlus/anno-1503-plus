@@ -1,5 +1,5 @@
 {
-  "digest": "3fe19afd2020c5e701aac257b416ecf432c48b52fd92253ff33ad6c53d41798c",
+  "digest": "d25209418e095c3e863644afde665b8171a37aed4cf70756354e720ed7a63884",
   "files": {
     "AnnoGame.dll": {
       "stock": "06af5111316276c73efe9dde355b06c479fa36d617478722a9700c36225b15bf",
@@ -11,365 +11,365 @@
     },
     "AnnoWelt.dll": {
       "stock": "95951b5712848cd005f009115fafddb10e2c79ae5cf79501753a9938503ae4dc",
-      "plus": "1b31298fd403ea67c0038033bd5d82243d47bd8ce93bf715c8bd260200b37a4f",
+      "plus": "a416e8c9aaa366ba2204c3ec58ba423a8956d2d3d78db2b5b9535ec533be621c",
       "offset": 0,
       "size": 1310648,
       "start": 489,
-      "end": 49675
+      "end": 76269
     },
     "View.dll": {
       "stock": "ed1c13167d6fc9fd220f074da52bb63d396b6a11b722c48a44a2babd8c6f4aef",
-      "plus": "af6b8331b7446b53163facf46c286364067684f5713d5413df1b400147bb8da6",
+      "plus": "40a2b665f2638b389ae0600875461dfed1009c1569cb703fc002b590fbe5cf9e",
       "offset": 0,
       "size": 885760,
-      "start": 49675,
-      "end": 88265
+      "start": 76269,
+      "end": 123844
     },
     "AnnoFrame.dll": {
       "stock": "dfd7c76dfc0b017fa5142c46a2bb084c01fc750a049d85ca70b56dca2f555ccd",
-      "plus": "ab26b141ba84323a452120738b076d4ea9f2502381dd60350b6c3d5496a49a9a",
+      "plus": "c718ff04abbf9cc70f04b6244437f49934f97a3f22973bebdb6556392893ec2e",
       "offset": 0,
       "size": 982968,
-      "start": 88265,
-      "end": 89910
+      "start": 123844,
+      "end": 128278
     },
     "CompLogic.dll": {
       "stock": "a8218ef1a1ba9cbe929f2c32430ebd5647e750e2df2af6733808d7314a80c483",
-      "plus": "1ab5d8460459efa0ee7b54ac31305b32692db3c9251a01f748ab00a2cc6a027e",
+      "plus": "b504a220e2e5b654196e8c83d913e5f5bd43803188488873179acdb2b4fa3591",
       "offset": 0,
       "size": 619520,
-      "start": 89910,
-      "end": 91852
+      "start": 128278,
+      "end": 130326
     },
     "CompLogicClassic.dll": {
       "stock": "d005f6505b41a4648d9cc75573cdebf74174f89c2091fcf32a8e019c20246b2e",
-      "plus": "71f0853e6df1c6218c4a3fe461af27e9d98ebc6027b637e015053b3bc6557043",
+      "plus": "e7be050aaefa2827f1e27ee5953aaab64effd1a3ab1c8c1dddbcc49709a81dd0",
       "offset": 0,
       "size": 603648,
-      "start": 91852,
-      "end": 93820
+      "start": 130326,
+      "end": 132404
     },
     "Data/BGruppen.dat": {
       "stock": "63e876fd3afedca214b3d9cc45f022f2c595f473839690e96f34e12ed7849e3b",
       "plus": "c699c6cf95f2c093227e20dccfb80248abcb65c80031c0af28ec9f2b0d27ce03",
       "offset": 0,
       "size": 12502,
-      "start": 93820,
-      "end": 94180
+      "start": 132404,
+      "end": 132764
     },
     "Data/Fenster.dat": {
       "stock": "bd52df1a09fe78d225e1d0c651e96aed4392ddac8eeee6c0d82474d41a124b11",
       "plus": "dbb47d1e56cda8d246131cb32dfcc29cb6db45b0d5f59b83b147aea69b7595dd",
       "offset": 0,
       "size": 69076,
-      "start": 94180,
-      "end": 94303
+      "start": 132764,
+      "end": 132887
     },
     "Data/FensterAddOn.dat": {
       "stock": "db748849647069c3ace6c1ad56a371c38d23b926aebaf5c6e3829c274d361426",
       "plus": "da01b85f70f16878f239fef590292b6f23a865c7cccbb29f6893610108d7ab51",
       "offset": 0,
       "size": 73574,
-      "start": 94303,
-      "end": 94432
+      "start": 132887,
+      "end": 133016
     },
     "Languages/Eng/Texte.dat": {
       "stock": "2ba6a66201c63eda40f10f69f67ad625298ba3417c49b8f5da68cb59476de096",
-      "plus": "18549dff5a978995a110857c83e8be6baea15e3257161f13cbd7e80065671543",
+      "plus": "31722ba827e6dce37b27899ce2a2fb0c3e0a961fdfc1a2dfcff63ca26487eb7a",
       "offset": 0,
       "size": 46085,
-      "start": 94432,
-      "end": 97101
+      "start": 133016,
+      "end": 135731
     },
     "Languages/Texte.dat": {
       "stock": "2d3b4363fc2f72da18d10d2082c829114f9334144998ecc5689c130c47aa7943",
-      "plus": "421b8b7e3b2e9a5b3b4879517663f080b36a1097bf1501ad2030de2614348efc",
+      "plus": "13865cd392a3ad41358f059cd0ab292d5806bba37f96068827e47f3bbd6adde6",
       "offset": 0,
       "size": 46071,
-      "start": 97101,
-      "end": 99770
+      "start": 135731,
+      "end": 138446
     },
     "Texte.dat": {
       "stock": "28dfe1f45172f539b45c065608a88617db93eb142e3b3d07d756ec34f92240e0",
       "plus": "5db208b16aa65e8eb99351cdc71bc1684af2a68ef2eee856f75796be133db9de",
       "offset": 0,
       "size": 47311,
-      "start": 99770,
-      "end": 100163
+      "start": 138446,
+      "end": 138839
     },
     "Anlagen.dat": {
       "stock": "bcbaf29c584bbd4d4a892500e28bfe3249c809f2c00a1463ae62804602faaec4",
-      "plus": "c5c780fa8b69558b28d3d64c19d27295359697d7dd3ed3abacc2bc00a1eecd9e",
+      "plus": "73c3fc3ff33150e4765952fa0c93b8bc284276a2c9823e829e878cbc75b6340f",
       "offset": 0,
       "size": 2380897,
-      "start": 100163,
-      "end": 119236,
+      "start": 138839,
+      "end": 162155,
       "inserts": [
         [
           0,
           24,
-          119236,
-          119264
+          162155,
+          162183
         ],
         [
           147324658,
           0,
-          119264,
-          4883883
+          162183,
+          6572920
         ],
         [
           0,
           24,
-          4883883,
-          4883912
+          6572920,
+          6572949
         ],
         [
           38518989,
           0,
-          4883912,
-          5738267
+          6572949,
+          7882185
         ],
         [
           0,
           24,
-          5738267,
-          5738296
+          7882185,
+          7882214
         ],
         [
           9873553,
           0,
-          5738296,
-          5965149
+          7882214,
+          8229240
         ]
       ]
     },
     "Anlagen.addon": {
       "stock": "b2317a5c24b8c9fe796cf40f3fedaefcfa30ad3f185df9e69b2dca6a03d8dd75",
-      "plus": "c10189dc58d75db5dfd7707dee1419b4bd1719af44e9f70cf6c762d812094d7d",
+      "plus": "3300f5d9c5c1f8d44fb9212dc836b7614a088100659d7dceedf6eeff50dfc443",
       "offset": 0,
       "size": 2445588,
-      "start": 5965149,
-      "end": 5984105,
+      "start": 8229240,
+      "end": 8252455,
       "inserts": [
         [
           0,
           24,
-          5984105,
-          5984133
+          8252455,
+          8252483
         ],
         [
           152849161,
           0,
-          5984133,
-          10748752
+          8252483,
+          14663220
         ],
         [
           0,
           24,
-          10748752,
-          10748781
+          14663220,
+          14663249
         ],
         [
           39940278,
           0,
-          10748781,
-          11603136
+          14663249,
+          15972485
         ],
         [
           0,
           24,
-          11603136,
-          11603165
+          15972485,
+          15972514
         ],
         [
           10235858,
           0,
-          11603165,
-          11830018
+          15972514,
+          16319540
         ]
       ]
     },
     "Anlagen.classic": {
       "stock": "0f356a649cc6eab98e8239d3077882383ddab9e983f3222458d74b83e5bf2c46",
-      "plus": "cdeb080c4cb2568ce738d22ea17e5a92e661acc7a223705d87ae9ba997493cd8",
+      "plus": "a875a22e33428efaf76067e6e95a7f8a160ec3874521ec7b1418ed88932e4862",
       "offset": 0,
       "size": 2324674,
-      "start": 11830018,
-      "end": 11849091,
+      "start": 16319540,
+      "end": 16342831,
       "inserts": [
         [
           0,
           24,
-          11849091,
-          11849119
+          16342831,
+          16342859
         ],
         [
           142877664,
           0,
-          11849119,
-          16613738
+          16342859,
+          22753596
         ],
         [
           0,
           24,
-          16613738,
-          16613767
+          22753596,
+          22753625
         ],
         [
           37366437,
           0,
-          16613767,
-          17468122
+          22753625,
+          24062861
         ],
         [
           0,
           24,
-          17468122,
-          17468151
+          24062861,
+          24062890
         ],
         [
           9580659,
           0,
-          17468151,
-          17695004
+          24062890,
+          24409916
         ]
       ]
     },
     "ToolGfx/fenster.inc": {
       "stock": "e223b51dce9c5f693d21a40cdb0a28a824a8cbf84b147de62ee2730ce469a4c0",
-      "plus": "372aaa65e093a7b32734c4cbf65d83315f43d0ef4b35aba8d4ab2c8ff0724f61",
+      "plus": "9ee0dc68b10d16a1d3b5d1308136dda663c3942b00ae2871b957fed2cd5b260f",
       "offset": 0,
       "size": 5046,
-      "start": 17695004,
-      "end": 17695860
+      "start": 24409916,
+      "end": 24410822
     },
     "ToolGfx/fenster.tex": {
       "stock": "8cc32a5e92594d0f915e72329349bb2b915eb5e4ba75afcc22a86da4ef4732b8",
-      "plus": "8a484a9b097f5b40848e355a754c5a7ffd9d4991d7023a22de6fef06514b5a1e",
+      "plus": "1201dba78b09a9c69647e2bc0e1030afc56fe67c4f39c07daf1a0e114e1cb264",
       "offset": 0,
       "size": 11966909,
-      "start": 17695860,
-      "end": 18001447
+      "start": 24410822,
+      "end": 24771662
     },
     "ToolGfx/fenster8.inc": {
       "stock": "634341be7c876af8b27d673ded2d5d57ca4511d1f11452b384b5a7b40499220a",
-      "plus": "a14615b893be92a04af0cc7d9cf96c99a1ddbfa70772e606718a33c18ed1ce8b",
+      "plus": "0d277d03e261d0a990f3a9f7131e48773da2b578edda6a58540f667c88768e4e",
       "offset": 0,
       "size": 4932,
-      "start": 18001447,
-      "end": 18002293
+      "start": 24771662,
+      "end": 24772556
     },
     "ToolGfx/fenster8.tex": {
       "stock": "f0b97e0c83f5e4fd36c2d3f21555bcbfe1b04eaa05b1e372eb17c8e0597438ec",
-      "plus": "aafe445ae6feedc89a06d087020872c36d6f91ad453697d36283a7f8aae3d82f",
+      "plus": "a3c1fd0fd98cab3a7f66dd9730b380fc3634d8ca7900d3bab2933ee228e05ab7",
       "offset": 0,
       "size": 7268708,
-      "start": 18002293,
-      "end": 18198198
+      "start": 24772556,
+      "end": 25002320
     },
     "Languages/Eng/ToolGfx/fenster.inc": {
       "stock": "634341be7c876af8b27d673ded2d5d57ca4511d1f11452b384b5a7b40499220a",
-      "plus": "a14615b893be92a04af0cc7d9cf96c99a1ddbfa70772e606718a33c18ed1ce8b",
+      "plus": "0d277d03e261d0a990f3a9f7131e48773da2b578edda6a58540f667c88768e4e",
       "offset": 0,
       "size": 4932,
-      "start": 18198198,
-      "end": 18199044
+      "start": 25002320,
+      "end": 25003214
     },
     "Languages/Eng/ToolGfx/fenster.tex": {
       "stock": "2135e79aa74e906ef25d10cf79ac98fdbd70ab40f23c851685d1ef1a4c5ca777",
-      "plus": "294e4985e1ba017d970b5e9f806cd895e2b5804e816e1b5a4699158e50bbbbce",
+      "plus": "9cfe71da08f5396b3c078e26975bca190e42f543ed8ea2067c344e31fdddb247",
       "offset": 0,
       "size": 11633628,
-      "start": 18199044,
-      "end": 18504064
+      "start": 25003214,
+      "end": 25363875
     },
     "Figuren003.dat": {
       "stock": "974b96475335dfdce8e5418ae0ca15d037878377ff418b03c28fbec343fad06b",
       "plus": "27cd326e3793c0d40ae30485d419cd184abd7c80d0ad5fc221e83712ec8a31c9",
       "offset": 0,
       "size": 16776259,
-      "start": 18504064,
-      "end": 18521954
+      "start": 25363875,
+      "end": 25381765
     },
     "Figuren008.dat": {
       "stock": "865a78530242911eb0e1c8b2b7475eabbe48a20f6d65d0fe82948efa3176d9b1",
       "plus": "4df2168f8dc8f3f0c35c6fc55faf2531fd6bb9d663079b3e6adf541d9a96f438",
       "offset": 0,
       "size": 16771118,
-      "start": 18521954,
-      "end": 18678602
+      "start": 25381765,
+      "end": 25538413
     },
     "Figuren009.dat": {
       "stock": "066849aca9d43fa8a8a4685869092e6ea6e887d8c4a87c8ebc0a18a06d533eab",
       "plus": "4e65ba50bbe77992bc85f1b5bb50ef2ba57b3b766c4ebd97f6163df33c6dc4be",
       "offset": 0,
       "size": 16783560,
-      "start": 18678602,
-      "end": 18853785
+      "start": 25538413,
+      "end": 25713596
     },
     "Figuren101.dat": {
       "stock": "b30f52ba187a369863e396f82a5be4bb8bc2aac9259f54128ef384bf56f445f4",
       "plus": "2418a6d3b0129cc3640aded1f55a68930cd793f17856f80a047eb8ada3d2dc4b",
       "offset": 0,
       "size": 16776778,
-      "start": 18853785,
-      "end": 18870719
+      "start": 25713596,
+      "end": 25730530
     },
     "Figuren102.dat": {
       "stock": "6b10235e403df5d650bbf403d995bbd55cba02da0c87672d8558f7b3f15fa230",
       "plus": "7847a551e4fd36d92abdf8234ea76c2f96d2104430378552e3a74f3d77542eee",
       "offset": 0,
       "size": 16777654,
-      "start": 18870719,
-      "end": 18996952
+      "start": 25730530,
+      "end": 25856763
     },
     "Figuren200.dat": {
       "stock": "7d55526a61c79cb07e2a58abb57ffe51178b31fee439c2f63f1877b1517bea89",
       "plus": "ca90b4982578e53a63c224ba63c5cf70153ddfc674faae80ffed13c983a8ddf9",
       "offset": 0,
       "size": 15800609,
-      "start": 18996952,
-      "end": 19044815
+      "start": 25856763,
+      "end": 25904626
     },
     "ToolGfx/statusbaraddon.tex": {
       "stock": "9854309a6ee89681dc96a8622fe6d01c92fd478b98f426879cfef754f8884191",
-      "plus": "432039dcfe8bdd936ecfe8e9ed590c0e098427261a439ff25c1d3bf8b770a748",
+      "plus": "fed1400d93d815cc11c54f3bc5e2fd1d956067f83ab8d2720b46cb4a47b26785",
       "offset": 0,
       "size": 310259,
-      "start": 19044815,
-      "end": 19046275
+      "start": 25904626,
+      "end": 25911867
     },
     "ToolGfx/statusbaraddon8.tex": {
       "stock": "df1e1f1ec26ba178651f37ae1b29612eb1ab762612601cd830f71547f030416d",
-      "plus": "82ce1a70f78a075d3d1b65c401fde65b6ce21172fceaf698b98876bd6d3bd0e3",
+      "plus": "cae75511b323aeae58a2deb15609ce1bad677873c21bed20cc42eacf02f3c4f1",
       "offset": 0,
       "size": 195572,
-      "start": 19046275,
-      "end": 19047347
+      "start": 25911867,
+      "end": 25916579
     },
     "ToolGfx/Startup.zei": {
       "stock": "fbbe0a649bf1d1e9ca70da7576c5e6963d190bfdd1572f0d31335962d7c12470",
       "plus": "81be02a94bac01a8e8e0fe52dc5033193d183b44f3032f4b4a6c26598a9b469e",
       "offset": 0,
       "size": 49017,
-      "start": 19047347,
-      "end": 19048043
+      "start": 25916579,
+      "end": 25917275
     },
     "Languages/Eng/Startup.zei": {
       "stock": "fbbe0a649bf1d1e9ca70da7576c5e6963d190bfdd1572f0d31335962d7c12470",
       "plus": "81be02a94bac01a8e8e0fe52dc5033193d183b44f3032f4b4a6c26598a9b469e",
       "offset": 0,
       "size": 49017,
-      "start": 19048043,
-      "end": 19048739
+      "start": 25917275,
+      "end": 25917971
     },
     "Languages/Eng/ToolGfx/Startup.zei": {
       "stock": "fbbe0a649bf1d1e9ca70da7576c5e6963d190bfdd1572f0d31335962d7c12470",
       "plus": "81be02a94bac01a8e8e0fe52dc5033193d183b44f3032f4b4a6c26598a9b469e",
       "offset": 0,
       "size": 49017,
-      "start": 19048739,
-      "end": 19049435
+      "start": 25917971,
+      "end": 25918667
     }
   }
 }

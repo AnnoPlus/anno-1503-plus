@@ -66,18 +66,21 @@ export const fields = art.plots.map((id, i) =>
   ),
 )
 const counters = [...new Set(goods.flatMap((g) => (g.stand ? [g.stand] : [])))]
-export const stands = art.stands.map((id, i) =>
+const civic = art.stands.map((id, i) =>
   drawing(
     id,
-    ["Meat, fish & dairy", "Produce & bakery"][i],
-    url("food/#food-stands-and-retail-prices"),
-    "Food stands",
+    ["Butcher & fishmonger", "Greengrocer", "Dairy stall", "Baker's stall",
+      "Town market", "Grand market", "Aristocrats' market", "School", "Upgraded school", "University"][i],
+    url(id >= 1346 ? "industry/#schools-and-universities" : "food/#food-stands-and-retail-prices"),
+    id >= 1346 ? "Education" : "Food stands",
   ),
 )
-if (stands.some((s) => !counters.includes(s.name))) throw Error("Review stand artwork names")
+export const stands = civic.filter((item) => item.type === "Food stands")
+if (counters.some((name) => !stands.some((s) => s.name === name))) throw Error("Review stand artwork names")
 export const gallery = [
   { key: "buildings", title: "Production buildings", items: art.buildings.map((id) => models.get(id)!) },
-  { key: "markets", title: "Food stands", items: stands },
+  { key: "markets", title: "Food stands & markets", items: stands },
+  { key: "education", title: "Schools & university", items: civic.filter((item) => item.type === "Education") },
   { key: "fields", title: "Fields & orchards", items: fields },
   { key: "products", title: "Goods", items: art.products.map((id) => icons.get(id)!) },
 ]

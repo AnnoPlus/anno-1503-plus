@@ -33,7 +33,9 @@ from unicorn.x86_const import (
 
 game = Path(sys.argv[1])
 import cargo
+from construction import BILLS, HULLS, MATERIALS
 from footprints import dimensions
+from anno_formats import entry_fields, read_entries
 from pe import PE
 
 dll = (game / "AnnoWelt.dll").read_bytes()
@@ -62,6 +64,48 @@ def put(address, fmt, *values):
 
 def read(address, fmt):
     return struct.unpack("<" + fmt, cpu.mem_read(address, struct.calcsize("<" + fmt)))
+
+
+def test_road_movement():
+    # Invoke AnnoWelt's actual Win64 movement entry, including the return to
+    # native movement and the branch that skips stationary workers.
+    worker, figure, island, tiles = 0x120000, 0x121000, 0x122000, 0x123000
+    cpu.mem_map(worker, 0x4000)
+    put(worker, "Q", base + 0xFD470)
+    put(worker + 0x20, "Q", figure)
+    put(worker + 0x30, "Q", island)
+    put(island + 8, "4HQ", 7, 9, 2, 2, tiles)
+    for job, tile, count, factor in [
+        (220, 2520, 1, 0.90),
+        (220, 2500, 3, 1.15),
+        (220, 2500, 4, 1.35),
+        (203, 2501, 4, 1.35),
+        (220, 2509, 4, 1),
+        (220, 2529, 4, 1),
+        (107, 2500, 4, 1),
+        (220, 0, 0, 1),
+        (220, 2500, 4, 0),
+    ]:
+        put(figure + 8, "H", job)
+        for i in range(4):
+            put(tiles + 8 * i, "Q", tile if i < count else 0)
+        put(worker + 14, "H", 65530)
+        speed = 0.016 if factor else 0
+        put(worker + 0x40, "8f", 7.5, 0, 9.5, speed, 0, 0, 1, speed)
+        put(stack, "Q", stop)
+        cpu.reg_write(UC_X86_REG_RCX, worker)
+        cpu.reg_write(UC_X86_REG_RDX, 4)  # Ten ticks across wrap.
+        cpu.reg_write(UC_X86_REG_RSP, stack)
+        cpu.emu_start(base + 0xAC20, stop, count=1200)
+        assert cpu.reg_read(UC_X86_REG_RIP) == stop
+        distance = 10 * 0.2 * speed * factor
+        assert abs(read(worker + 0x40, "f")[0] - 7.5 - distance) < 1e-6
+        assert abs(read(worker + 0x58, "f")[0] - 1 + distance) < 1e-6
+        assert read(worker + 14, "H")[0] == (4 if speed else 65530)
+    cpu.mem_unmap(worker, 0x4000)
+
+
+test_road_movement()
 
 
 for city in (src, dest):
@@ -115,7 +159,7 @@ coop, definition, methods_coop, candidates = 0x114000, 0x114100, 0x114400, 0x115
 put(coop, "Q", base + 0xF6DF8)
 put(coop + 0x18, "QQ", src, definition)
 put(definition, "Q", methods_coop)
-for slot, result in [(0x88, 1040), (0x160, 14)]:
+for slot, result in [(0x88, 1040), (0x160, 14), (0x188, 4 * ton)]:
     put(methods_coop + slot, "Q", methods_coop + 0x200 + slot)
     put(methods_coop + 0x200 + slot, "BIB", 0xB8, result, 0xC3)
 
@@ -148,7 +192,7 @@ put(rank, "B", 2)
 
 def retail(obj, slot, good, qty=0):
     cpu.reg_write(UC_X86_REG_R9, 2)
-    return invoke(read(read(obj, "Q")[0] + slot, "Q")[0], obj, good, qty)
+    return invoke(read(read(obj, "Q")[0] + slot, "Q")[0], obj, good, qty, steps=3000)
 
 
 put(shop_def + 0x88, "Q", shop_def + 0x250)
@@ -161,43 +205,67 @@ def stand(ident):
     cpu.ctl_remove_cache(shop_def + 0x250, shop_def + 0x256)
 
 
-for kind, offers in enumerate(
-    (
-        (
-            (26, 60),
-            (24, 64),
-            (45, 80),
-            (63, 92),
-            (62, 110),
-            (65, 140),
-            (59, 58),
-            (60, 78),
-            (54, 54),
-            (55, 112),
-        ),
-        (
-            (40, 38),
-            (25, 66),
-            (28, 42),
-            (7, 44),
-            (56, 40),
-            (57, 45),
-            (8, 50),
-            (58, 52),
-            (64, 88),
-            (66, 125),
-        ),
-    )
-):
+def test_market_coverage():
+    # A town containing two Town markets, both higher tiers, two butchers,
+    # other specialties, and a stock stall. Only the definitions are stubs.
+    # Run the installed double-click loop up to its list of map positions.
+    town, shops, view, frame = 0x120000, 0x120200, 0x120300, 0x120400
+    cpu.mem_map(town, 0x5000)
+    ids = (1310, 1322, 1311, 1323, 1312, 1322, 1319, 1324, 1310, 1314)
+    put(town, "Q", base + 0xFC228)
+    put(town + 0x70, "QQ", shops, shops + 8 * len(ids))
+    for i, ident in enumerate(ids):
+        obj = town + 0x1000 + i * 0x500
+        definition = obj + 0x80
+        put(shops + i * 8, "Q", obj)
+        put(obj, "QxxHH", base + 0xF8B60, 300 + 9 * i, 600 + i)
+        put(obj + 0x20, "Q", definition)
+        put(definition, "Q", definition)
+        put(definition + 0x88, "Q", definition + 0x250)
+        put(definition + 0x250, "BIB", 0xB8, ident, 0xC3)
+        put(definition + 0x160, "Q", shop_def + 0x200)
+        put(definition + 0x310, "B", 26)
+
+    for ident in set(ids):
+        stand(ident)
+        put(view + 0x28, "I", 0)
+        cpu.reg_write(UC_X86_REG_RSP, frame)
+        cpu.reg_write(UC_X86_REG_RBP, frame + 0x80)
+        cpu.reg_write(UC_X86_REG_RBX, 0x60)
+        cpu.reg_write(UC_X86_REG_RDI, town)
+        cpu.reg_write(UC_X86_REG_RSI, view)
+        cpu.reg_write(UC_X86_REG_R12, 0)
+        cpu.reg_write(UC_X86_REG_R14, shop_def)
+        cpu.emu_start(base + 0x96F4D, base + 0x9707C, count=4000)
+        assert cpu.reg_read(UC_X86_REG_RIP) == base + 0x9707C
+        count = read(view + 0x28, "I")[0]
+        actual = [read(frame + 0x50 + 4 * j, "HH") for j in range(count)]
+        markets = {1322, 1323, 1324}
+        wanted = markets if ident in markets else {ident}
+        assert actual == [(300 + 9 * i, 600 + i) for i, k in enumerate(ids) if k in wanted], (ident, actual)
+    cpu.mem_unmap(town, 0x5000)
+
+
+test_market_coverage()
+
+counters = {
+    1310: [(26, 60), (24, 64), (45, 80), (63, 92), (62, 110), (65, 140), (60, 78)],
+    1311: [(40, 38), (28, 42), (7, 44), (56, 40), (57, 45), (8, 50), (58, 52), (64, 88)],
+    1312: [(59, 58), (54, 54), (55, 112)],
+    1319: [(25, 66), (66, 125)],
+}
+all_foods = sum(counters.values(), [])
+assert len({g for g, _ in all_foods}) == 20
+for ident, offers in list(counters.items()) + [(i, all_foods) for i in (1322, 1323, 1324)]:
     for slot, (g, quote) in enumerate(offers):
         put(bin_at(src, g), "I", 2 * ton)
         put(resident + 0x74, "I", 0)
-        stand(1311 - kind)
+        stand(1311 if g in dict(counters[1310]) else 1310)
         assert not retail(shop, 0x150, g) and not retail(shop, 0x160, g, 1)
-        stand(1310 + kind)
+        stand(ident)
         for _ in range(2):
-            assert retail(shop, 0x1C8, 0x71, slot | 16)
-            assert read(shop + 0x2E, "H") == (1 << slot,)
+            assert retail(shop, 0x1C8, 0x71, slot | (16 if ident < 1322 else 32))
+            assert read(shop + 0x2D, "B")[0] >> 4 << 16 | read(shop + 0x2E, "H")[0] == 1 << slot
         assert not retail(shop, 0x150, g) and not retail(shop, 0x160, g, 1)
         assert retail(shop, 0x1C8, 0x71, slot)
         assert retail(shop, 0x150, g) > 0
@@ -249,6 +317,20 @@ def score():
     cpu.emu_start(base + 0x8FF3E, base + 0x8FF6C, count=500)
     assert cpu.reg_read(UC_X86_REG_RIP) == base + 0x8FF6C
     return cpu.reg_read(UC_X86_REG_RBP), cpu.reg_read(UC_X86_REG_RAX)
+
+
+def check_priority():
+    # Both scoring paths read the same extended ledger and keep the
+    # exact amount for the native one-tonne check.
+    cpu.reg_write(UC_X86_REG_R13, 50 * ton)
+    cpu.emu_start(base + 0x8FF6C, base + 0x8FFB7, count=1000)
+    assert cpu.reg_read(UC_X86_REG_RIP) == base + 0x8FFB7
+    assert cpu.reg_read(UC_X86_REG_RAX) == 1 + 95 // 4 + 32
+    assert read(stack - 8 + 0x70, "I") == (ton,)
+    cpu.emu_start(base + 0x90035, base + 0x90171, count=1000)
+    assert cpu.reg_read(UC_X86_REG_RIP) == base + 0x90171
+    assert cpu.reg_read(UC_X86_REG_RAX) == 1 + 95 // 4 + 32
+    assert cpu.reg_read(UC_X86_REG_RSI) == ton
 
 
 # Run a paid minute through the real workshop clock. The clay yard
@@ -329,6 +411,7 @@ for ident in (1040, 1043, 1002):
     for good in (60, 59):
         put(bin_at(src, good), "I", 77)
         assert candidate() == 1 and score() == (good, 77)
+        check_priority()
         assert workshop(0x170, good, 2 * ton) == ton and not candidate()
         assert workshop(0x178, good, ton) == ton and candidate()
         assert workshop(0x170, good, ton) == ton
@@ -381,6 +464,7 @@ for ident, output, batch, costs, supply in [
     put(methods_coop + 0x289, "I", ident)
     cpu.ctl_remove_cache(methods_coop + 0x288, methods_coop + 0x28E)
     recipe(output * ton, batch)
+    put(coop + 0x36, "H", ton if ident == 1053 else 0)
     for missing in range(len(costs)):
         bins = [int(n * ton / 2) for n in supply]
         bins[missing] = 0
@@ -451,7 +535,8 @@ for ident, products, packed in [
         assert read(coop + 0x34, "H") == (packed,)
     for good in products:
         put(bin_at(src, good), "I", 77)
-        assert candidate() == 1 and score() == (good, 77), (ident, good, score())
+        assert candidate() == 1 and score() == (good, 77)
+        check_priority()
         assert workshop(0x170, good, ton) == ton and not candidate(), ident
         assert workshop(0x178, good, ton) == ton
         assert workshop(0x158, good, ton) == ton, ident
@@ -686,13 +771,13 @@ print("One pit and one quarry supplied 8 t bricks, 2 t glass and 2 t cut stone t
 # final balance. Half-tonne remainders must stay in the local bins.
 saved = {g: read(bin_at(src, g), "I")[0] for g in (15, 23, 33, 42, 70, 71, 73, 74, 75, 95)}
 for g in saved:
-    put(bin_at(src, g), "I", {15: 1, 23: 2, 33: 2, 42: 13}.get(g, 0) * ton)
+    put(bin_at(src, g), "I", {15: 1, 23: 2, 33: 3, 42: 13}.get(g, 0) * ton)
 for ident, product, amount, batch, costs, loads, remainder in (
     (1048, 70, 2, 10, (15,), [((42, 3),)] * 3, 0),
     (1051, 73, 2, 8, (4, 2), [((15, 1), (23, 1))], ton // 2),
     (1049, 71, 2, 12, (12, 3), [((70, 2), (73, 1))], ton // 2),
     (1052, 74, 2, 8, (8, 2), [((42, 2), (33, 1)), ((42, 2),)], 0),
-    (1053, 75, 1, 4, (8, 1), [((74, 2), (23, 1)), ((74, 2),)], ton // 2),
+    (1053, 75, 1, 4, (8, 1), [((33, 1), (74, 2), (23, 1)), ((74, 2),)], ton // 2),
     (1059, 95, 1, 4, (4, 1), [((33, 1), (70, 2), (73, 1)), (), ((70, 2),), ()], 0),
 ):
     select_site(ident)
@@ -718,7 +803,7 @@ for ident, product, amount, batch, costs, loads, remainder in (
             work_step(*costs)
         move_to_store(product, amount * ton)
     assert read(coop + 0x2C, "HH") == (0, remainder), ident
-    assert read(coop + 0x36, "H") == (0,)
+    assert read(coop + 0x36, "H") == (ton // 2 if ident == 1053 else 0,)
     put(coop + 0x38, "Q", 0)
 for g, count in saved.items():
     assert read(bin_at(src, g), "I") == ({71: 2, 75: 2, 95: 4}.get(g, 0) * ton,), g
@@ -728,12 +813,12 @@ print("Timber and metal workshops supplied barrels, books and furniture from fin
 # Third input transactions. Save both during transit and after each
 # fractional withdrawal. Native output, inputs, enable and phase must
 # survive even when the spare barrel bits straddle the three words.
-for ident in (1014, 1042, 1044, 1059):
-    third = 33 if ident == 1059 else 71
+for ident in (1014, 1042, 1044, 1053, 1059):
+    third = 33 if ident in (1053, 1059) else 71
     put(methods_coop + 0x289, "I", ident)
     cpu.ctl_remove_cache(methods_coop + 0x288, methods_coop + 0x28E)
-    total = 512 if ident == 1014 else 256 if ident == 1059 else 128
-    costs = (2, 4) if ident == 1014 else (4, 1)
+    total = 512 if ident == 1014 else 256 if ident in (1053, 1059) else 128
+    costs = (2, 4) if ident == 1014 else (8, 1) if ident == 1053 else (4, 1)
     recipe(total, 4)
     put(coop + 0x28, "6HBBH", 0, 0, *(n * total // 4 for n in costs), 0, 0, 1, 0, 0)
     work_step(*costs)
@@ -1639,7 +1724,8 @@ for slot, code in {
 check_ship = read(base + 0xF97C8 + 0x1C0, "Q")[0]
 order_ship = read(base + 0xF97C8 + 0x1C8, "Q")[0]
 for action in range(122, 128):
-    cost = ton * (1 + (action - 122) % 3)
+    boards, cost = (n * ton for n in HULLS[action - 122])
+    put(bin_at(dest, 70), "I", 2 * boards)
     put(yard + 0x38, "B", 0)
     for g in (41, 42, 43):
         put(bin_at(dest, g), "I", 3 * ton)
@@ -1648,15 +1734,21 @@ for action in range(122, 128):
     assert not invoke(order_ship, yard, action)
     assert read(bin_at(dest, 73), "I") == (cost - 1,)
     put(bin_at(dest, 73), "I", 2 * cost)
+    put(bin_at(dest, 70), "I", boards - 1)
+    assert not invoke(check_ship, yard, action)
+    assert not invoke(order_ship, yard, action)
+    assert read(bin_at(dest, 73), "I") == (2 * cost,)
+    put(bin_at(dest, 70), "I", 2 * boards)
     assert invoke(check_ship, yard, action)
     assert invoke(order_ship, yard, action) == yard + 0x28
     assert not invoke(order_ship, yard, action)  # full queue
     assert read(bin_at(dest, 73), "I") == (cost,)
+    assert read(bin_at(dest, 70), "I") == (boards,)
     assert read(yard + 0x30, "B") == (action,)
     for g in (41, 42, 43):
         assert read(bin_at(dest, g), "I") == (2 * ton,)
 put(dest + 0x20, "Q", 0)
-print("Six ship orders checked nail costs, shortages, occupied queues and normal materials.")
+print("Six ship orders checked plank and nail costs, shortages, occupied queues and normal materials.")
 
 # Execute the installed planner with an empty port, its normal city
 # methods and no tools to build. Confirm a real ship can fill the bid.
@@ -1783,18 +1875,9 @@ validator = base + 0xA99D0
 saved_check = bytes(cpu.mem_read(validator, 4))
 cpu.mem_write(validator, bytes.fromhex("4489c0c3"))
 site = mock + 0x210
-for ident, costs in [
-    (1321, (4, 2, 0)),
-    (1325, (4, 2, 0)),
-    (1330, (16, 8, 4)),
-    (1347, (8, 4, 4)),
-    (1379, (8, 4, 4)),
-    (2221, (6, 0, 0)),
-    (2223, (12, 0, 0)),
-    (2230, (2, 0, 0)),
-]:
+for ident, (_, *costs) in BILLS.items():
     put(site, "H", ident)
-    goods = (92, 94, 95)
+    goods = MATERIALS[1:]
     flags = 1 << 24
     for g, n in zip(goods, costs):
         put(bin_at(dest, g), "I", n * ton)
@@ -1823,11 +1906,11 @@ for ident, costs in [
     assert read(dest + 0x3388, "I") == (prior + 325,)
     assert cpu.reg_read(UC_X86_REG_RBX) == 41
     assert all(read(bin_at(dest, g), "I") == (17,) for g in goods)
-    assert not invoke(preview, dest, site, flags)
+    assert bool(invoke(preview, dest, site, flags)) == (not any(costs))
     for g in goods:
         put(bin_at(dest, g), "I", 0)
 print(
-    "Eight paid civic and military placements checked for shortages and one-time charges."
+    f"{len(BILLS)} construction recipes checked for shortages and one-time charges."
 )
 put(site, "H", 809)
 put(mock + 0x200, "BIB", 0xB8, 809, 0xC3)
@@ -1849,22 +1932,24 @@ tiles = mock + 0x800
 put(mock + 8, "4HQ", 0, 0, 12, 12, tiles)
 put(tiles + 8 * (12 * 4 + 3), "H", 1303)
 put(tiles + 8 * (12 * 4 + 5), "H", 2501)
-# Keep the west central entrance of the north edge aligned with road
-# (5, 4), even on quarter turns of a rectangular workshop.
+# Every rotation accepts the very first lane along its north edge.
+catalogue = read_entries(game / "Anlagen.dat")
 for workshop in (1042, 1043, 1019, 1035, *range(1048, 1054), 1055, 1058):
     for turn in range(4):
         width, _ = dimensions(workshop, turn)
-        put(site, "4H", workshop, 5 - (width - 1) // 2, 5, turn)
+        mask = entry_fields(catalogue[workshop])[b"HEAD"][32 + turn]
+        assert mask == (1 << width) - 1
+        put(site, "4H", workshop, 5, 5, turn)
         put(tiles + 8 * (12 * 4 + 4), "H", 1)
         put(mayor + 8, "I", 7)
         assert invoke(preview, dest, site, flags) == flags
         put(mayor + 8, "I", 1)
-        assert invoke(preview, dest, site, flags) == 0
+        assert invoke(preview, dest, site, flags, steps=2500) == 0
         put(tiles + 8 * (12 * 4 + 4), "H", 2502)
         put(tiles + 8 * (12 * 4 + 3), "H", 1304)
-        assert invoke(preview, dest, site, flags) == 0
+        assert invoke(preview, dest, site, flags, steps=2500) == 0
         put(tiles + 8 * (12 * 4 + 3), "H", 1303)
-        assert invoke(preview, dest, site, flags) == flags
+        assert invoke(preview, dest, site, flags, steps=2500) == flags
 put(site + 6, "H", 0)
 # The AI can wait for a supply of iron. Its own deficit must never
 # disable a human player's weapon workshop preview.
@@ -2363,7 +2448,7 @@ for section in frame.sections:
     ui.mem_write(base + section["rva"], frame_bytes[off : off + section["raw_size"]])
 ui.mem_map(0x100000, 0x20000)
 for climate, original in enumerate((0x18000, 0xF009, 0xF949, 0xF06B, 0xF6B9, 0xF04D)):
-    for mask in (0xF009, 0x6F009, 0x7FFFF):
+    for mask in (0, 0xF009, 0x6F009, 0x7FFFF, original | 0x60000, 0x6F062, 0x6F698, 0x6F044, 0x6F908):
         ui.mem_write(stack, b"\xcc" * 128)
         for reg, value in (
             (UC_X86_REG_RSP, stack),
@@ -2376,10 +2461,13 @@ for climate, original in enumerate((0x18000, 0xF009, 0xF949, 0xF06B, 0xF6B9, 0xF
         crops = [j for j in range(12) if (original & ~0xF089) & (1 << j)]
         if climate:
             crops += [17, 18]
-        assert ui.reg_read(UC_X86_REG_R9) == len(crops) <= 6
+        bits = mask & 0xFFE
+        bonus = ([84] if bits in (0x62, 0x6A, 0x698, 0x6B8) else
+                 [85] if bits in (0, 8, 0x44, 0x4C) else [])
+        assert ui.reg_read(UC_X86_REG_R9) == len(crops) + len(bonus) <= 7
         for offset, values in [
-            (0x68, [j + (56 if j < 12 else 59) for j in crops]),
-            (0x50, [100 if mask & (1 << j) else 50 for j in crops]),
+            (0x68, [j + (56 if j < 12 else 59) for j in crops] + bonus),
+            (0x50, [100 if mask & (1 << j) else 50 for j in crops] + [100] * len(bonus)),
         ]:
             assert ui.mem_read(stack + offset, 8) == bytes(values).ljust(8, b"\xcc")
 print(
@@ -2390,8 +2478,8 @@ print(
 # handler continued from 250h into the old crop array and read [NULL+18h].
 # Poison the gap so that even a non-null stale control cannot pass the test.
 owner = 0x101000
-slots = [owner + bank + 8 * i for bank in (0x228, 0x2F0) for i in range(6)]
-controls = [0x102000 + 0x80 * i for i in range(12)]
+slots = [owner + bank + 8 * i for bank, size in ((0x228, 6), (0x2F0, 7)) for i in range(size)]
+controls = [0x102000 + 0x80 * i for i in range(13)]
 gap = bytes([0xCC]) * (0x2F0 - 0x258)
 ui.mem_write(owner + 0x258, gap)
 for i, (slot, control) in enumerate(zip(slots, controls)):
@@ -2426,7 +2514,7 @@ for x in (0, 960, 1919):
     for y in (0, 540, 1079):
         assert hit(x, y) == 0
 ui.mem_write(slots[6], bytes(8))
-assert hit(440, 1040) == 0 and hit(640, 1040) == controls[11]
+assert hit(440, 1040) == 0 and hit(640, 1040) == controls[11] and hit(680, 1040) == controls[12]
 
 # The stock destructor must free each present control exactly once. Stub
 # only the allocator, leaving the installed traversal and slot clears intact.
@@ -2446,7 +2534,7 @@ for _ in range(2):
     assert freed == controls[:6] + controls[7:]
     assert all(ui.mem_read(slot, 8) == bytes(8) for slot in slots)
     assert ui.mem_read(owner + 0x258, len(gap)) == gap
-print("Edge panning, all twelve status controls and repeated cleanup passed.")
+print("Edge panning, all thirteen status controls and repeated cleanup passed.")
 
 # Reproduce the Steam reload failure at the address where Proton mapped
 # the Frame DLL. The stock upper-bound check accepted the invalid cursor.
@@ -2482,3 +2570,174 @@ for cursor in (
     else:
         assert scroll.mem_read(src + 0x9048, 8) == struct.pack("<Q", first)
 print("Frame text reader reset the recorded invalid cursor and preserved valid lines.")
+
+# Invoke the installed material refresh with native-style flag 4 (hidden).
+# Mode 1 can show a foreign population, mode 5 exposes the local stores.
+# The same bar instance crosses settlement borders and enters placement.
+def test_material_unlocks():
+    # Exercise the installed count reader before testing the layout.
+    # Return each good's ID in tonnes to catch swapped material slots.
+    bar, table, caller, amounts, city = 0x104000, 0x105000, 0x106000, 0x107000, 0x10D000
+    ui.mem_write(city, struct.pack("<Q", table))
+    ui.mem_write(caller + 0x28, struct.pack("<Q", bar))
+
+    def account(cpu, address, *_):
+        if address == 0x108040:
+            cpu.reg_write(UC_X86_REG_RAX, city)
+        elif address == 0x108098:
+            cpu.mem_write(cpu.reg_read(UC_X86_REG_R8) + 8, struct.pack("<Q", mask))
+        else:
+            cpu.reg_write(UC_X86_REG_RAX, cpu.reg_read(UC_X86_REG_RDX) * 256)
+
+    hooks = []
+    for offset in (0x40, 0x98, 0x100):
+        address = 0x108000 + offset
+        ui.mem_write(table + offset, struct.pack("<Q", address))
+        ui.mem_write(address, b"\xc3")
+        hooks.append(ui.hook_add(UC_HOOK_CODE, account, begin=address, end=address))
+    for last, expected in ((7, 0xF7), (8, 0x1F7), (11, 0x3F7), (13, 0x3FF)):
+        mask = (1 << (last + 1)) - 1
+        ui.reg_write(UC_X86_REG_RSP, stack - 8)
+        ui.reg_write(UC_X86_REG_RDI, city)
+        ui.reg_write(UC_X86_REG_RSI, caller)
+        ui.reg_write(UC_X86_REG_RBP, amounts + 9)
+        ui.emu_start(base + 0x24F45, base + 0x24FBC, count=2000)
+        assert ui.reg_read(UC_X86_REG_RIP) == base + 0x24FBC
+        assert struct.unpack("<7I", ui.mem_read(bar + 0x3E8, 28)) == (
+            70, 73, 92, 94, 75, 95, expected
+        )
+    for hook in hooks:
+        ui.hook_del(hook)
+
+
+test_material_unlocks()
+
+
+def test_material_bar(scale, screen):
+    from fertility import (BAR_WIDTH, CROP_COUNT, CROP_STEP, CROP_X, NARROW_STEP,
+                           NARROW_X, WIDE_FRAME, WIDE_SCREEN)
+    wide = screen >= WIDE_SCREEN
+    origin, stride = (CROP_X, CROP_STEP) if wide else (NARROW_X, NARROW_STEP)
+    bar, table, caller, amounts = 0x104000, 0x105000, 0x106000, 0x107000
+    put_ui = lambda a, value: ui.mem_write(a, struct.pack("<Q", value))
+    put_ui(bar, table)
+    ui.mem_write(bar + 0x1C0, struct.pack("<f", scale))
+    ui.mem_write(bar + 0x194, struct.pack("<i", 1010))
+    ui.mem_write(bar + 0x1B4, struct.pack("<i", 70))
+    # Run the actual plate selector and all seven crop constructors.
+    put_ui(bar + 0x30, table)
+    put_ui(table, table)
+    ui.reg_write(UC_X86_REG_RSI, bar)
+    ui.reg_write(UC_X86_REG_R14, screen)
+    ui.reg_write(UC_X86_REG_R13, 1024)
+    ui.emu_start(base + 0x84695, base + 0x846C9, count=40)
+    assert ui.reg_read(UC_X86_REG_RIP) == base + 0x846C9
+    assert ui.reg_read(UC_X86_REG_RDX) == (WIDE_FRAME if wide else 57)
+    assert ui.mem_read(bar + 0x40C, 1)[0] == wide
+    positions = []
+
+    def crop(cpu, *_):
+        positions.append(struct.unpack("<i", cpu.mem_read(stack + 0x20, 4))[0])
+
+    constructor = base + 0x86F30
+    ui.mem_write(constructor, b"\xc3")
+    hook = ui.hook_add(UC_HOOK_CODE, crop, begin=constructor, end=constructor)
+    ui.reg_write(UC_X86_REG_RSP, stack)
+    ui.reg_write(UC_X86_REG_RBP, 0)
+    ui.reg_write(UC_X86_REG_R15, 34)
+    ui.emu_start(base + 0x8584D, base + 0x858AE, count=300)
+    ui.hook_del(hook)
+    assert positions == [int((origin + j * stride) * scale) for j in range(CROP_COUNT)]
+    assert positions[-1] + (30 if scale == 1 else 23) <= int((BAR_WIDTH if wide else 999) * scale)
+    gold = 0x10A100
+    put_ui(bar + 0x278, gold)
+    put_ui(gold, table)
+    put_ui(table + 0x28, base + 0x85910)
+    put_ui(caller + 0x28, bar)
+    ui.mem_write(base + 0x85910, b"\xc3")
+    toggle = base + 0x88040
+    ui.mem_write(toggle, b"\xc3")
+    # Simulate the label methods and return the same label as the text object.
+    ui.mem_write(base + 0x99BF0, bytes.fromhex("4889c8c3"))
+    for offset in (0x10, 0xB0, 0xB8, 0xF0):
+        put_ui(table + offset, 0x108000 + offset)
+        ui.mem_write(0x108000 + offset, b"\xc3")
+    pictures, labels, costs = [], [], []
+    for j in range(10):
+        for k, (slots, first, extra) in enumerate((
+            (pictures, 0x238, 0x340), (labels, 0x280, 0x388), (costs, 0x2B0, 0x3B8)
+        )):
+            obj = 0x109000 + 256*j + 0x70*k
+            put_ui(obj, table)
+            put_ui(bar + (first + 8*j if j < 4 else extra + 8*(j-4)), obj)
+            slots.append(obj)
+    population, count = 0x10A000, 0x10A080
+    put_ui(bar + 0x230, population)
+    put_ui(bar + 0x2A0, count)
+    put_ui(count, table)
+    children = {}
+    for j, wrapper in enumerate([*pictures, population]):
+        child = 0x10B000 + 32*j
+        put_ui(wrapper + 0x48, child)
+        put_ui(child, table)
+        ui.mem_write(wrapper + 0x18, struct.pack("<ii", -1, 1045 if wrapper == population else 1047))
+        children[wrapper] = child
+    hidden, printed, moved = {}, {}, {}
+
+    def record(cpu, address, *_):
+        obj = cpu.reg_read(UC_X86_REG_RCX)
+        arg = cpu.reg_read(UC_X86_REG_RDX)
+        if address == toggle:
+            hidden[obj] = bool(arg)
+        elif address == 0x1080F0:
+            assert arg == 4
+            hidden[obj] = bool(cpu.reg_read(UC_X86_REG_R8))
+        elif address == 0x1080B0:
+            moved[obj] = arg, cpu.reg_read(UC_X86_REG_R8)
+        elif address == 0x108010:
+            printed[obj] = int(bytes(cpu.mem_read(arg, 10)).split(bytes(1))[0])
+
+    hooks = [ui.hook_add(UC_HOOK_CODE, record, begin=a, end=a)
+             for a in (toggle, 0x1080F0, 0x108010, 0x1080B0)]
+    for mode, available, expected in (
+        (5, 3, 3), (7, 3, 11), (5, 3, 3), (5, 0xF7, 0xF7), (5, 0x1F7, 0x1F7), (5, 0x3F7, 0x3F7),
+        (5, 1023, 1023), (7, 1023, 1023), (5, 0x37, 0x37), (1, 1023, 0), (0, 0, 0)
+    ):
+        ui.mem_write(bar + 0x3E8, struct.pack("<7I", 0, 23, 8, 75, 120, 4, available))
+        ui.mem_write(amounts, struct.pack("<11I", *([0]*10 + [2])))
+        ui.reg_write(UC_X86_REG_RSP, stack - 8)
+        ui.reg_write(UC_X86_REG_RSI, caller)
+        ui.reg_write(UC_X86_REG_RBP, amounts + 9)
+        ui.reg_write(UC_X86_REG_R13, mode)
+        ui.emu_start(base + 0x25010, base + 0x25021, count=5000)
+        assert ui.reg_read(UC_X86_REG_RIP) == base + 0x25021
+        compact = expected.bit_count() > 8
+        x = 136 if wide else 104 if compact else 132
+        gap = 20 if wide else 8 if compact else 28
+        label_dx = 34 if wide else 30
+        centre = 1045 + int(8 * scale)
+        if mode != 7:
+            assert moved[gold] == (35, centre)
+        for j in range(10):
+            assert hidden[pictures[j]] == hidden[labels[j]] == (not (expected & (1 << j)))
+            assert hidden[costs[j]] == (j >= 4 or mode != 7 or hidden[labels[j]])
+            if not hidden[pictures[j]]:
+                assert moved[children[pictures[j]]] == (int(x * scale), 1047)
+                assert struct.unpack("<i", ui.mem_read(pictures[j] + 0x18, 4))[0] == int(x * scale)
+                assert moved[labels[j]] == (int((x + label_dx) * scale), 1044 if mode == 7 else centre)
+                if j < 4 and mode == 7:
+                    assert moved[costs[j]] == (int((x + label_dx) * scale), 1058)
+                x += 74 if wide else 56 if compact else 60
+        if mode & 1:
+            assert moved[children[population]] == (int((x + gap) * scale), 1045)
+            assert moved[count] == (int((x + gap + (40 if wide else 36)) * scale), centre)
+            assert moved[count][0] + int(56 * scale) <= positions[0]
+    for hook in hooks:
+        ui.hook_del(hook)
+    assert [printed[label] for label in labels[4:]] == [0, 23, 8, 75, 120, 4]
+
+
+for screen in (1280, 1599, 1600, 1920):
+    test_material_bar(1.0, screen)
+    test_material_bar(25 / 32, screen)
+print("Materials, construction costs and foreign town visibility passed.")

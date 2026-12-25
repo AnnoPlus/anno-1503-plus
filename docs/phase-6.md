@@ -1,5 +1,19 @@
 # Phase 6 · Storage and shipping
 
+## Freight roads
+
+Open **Squares, Streets**. Pave the shared stretch between your workshops and the market hall first. Carts and porters travel faster there, even on their return trips.
+
+| Surface | How to build it | Freight speed | Upkeep |
+| --- | --- | ---: | --- |
+| Dirt road | Use the dirt road tool | 90% | Free |
+| Cobblestone street | Pave one tile wide from 50 settlers | 115% | Free |
+| Avenue | Lay two adjacent rows of cobblestones | 135% | 1 gold per started 12 avenue tiles per town per minute |
+
+Every paved tile in a solid two-by-two block within the same town counts once. A two-by-six avenue costs one gold a minute. Extend it to two-by-seven and the cost rises to two. A single bend or narrow crossing stays a regular street. Wide paved plazas also count. The **Town accounts** cost includes the last bill after the next accounting minute.
+
+Speeds are relative to the original game. Shoppers, field workers, ships and production timers keep their usual pace. Carriers follow their existing routes, so watch where your carts actually travel before spending bricks.
+
 ## Set up a supply run
 
 1. In a warehouse or main market building click the coin beside the market figures at the bottom. The **Domestic supplies** row opens on tools. Choose a product with the two arrows.
@@ -10,11 +24,29 @@ An island with 45 t of tools and **Keep 25** can release 20 t. A second island w
 
 **Make** pauses new input requests at single-output workshops when the town has enough finished goods. Workers already out finish their trips. Goods in the workshop can still be processed, so the final total may exceed the limit. The rule does not recall workers or block residential purchases.
 
-Click the product picture to compare stock, available load and landing room. The captions on this page include the [departure order](phase-7.md#departures). Click the product again to edit limits. **Town accounts** shows the retail rate, upkeep and difference per minute. This is an operating estimate. Choose **Trade and building** to see separate import and export rates and the cumulative construction gold paid for building placement on this island. Older saves start the construction counter at zero. It stops at 16,777,215 gold. The next four pages show [town supplies, prosperity, victory](phase-8.md) and mineral prospects. Choose **Market sales** to return.
+Click the product picture to compare stock, available load and landing room. The captions on this page include the [departure order](phase-7.md#departures). Click the product again to edit limits. **Town accounts** shows the retail rate, upkeep and difference per minute. This is an operating estimate. Choose **Trade and building** to see separate import and export rates and the cumulative construction gold paid for building placement on this island. Older saves start the construction counter at zero. It stops at 16,777,215 gold. The next six pages show [town supplies, prosperity, victory](phase-8.md), mineral prospects, the district census and local shopping. Choose **Market sales** to return.
 
 The cargo page shows **Room** in whole tonnes. Each automatic delivery uses the smaller of the remaining physical space and any Fill target. The order itself stays intact. The stock heading changes when there is a constraint. **Full** means less than one tonne of physical room, **Held** means the reserve protects the stock, **Limit** is a production cap and **Filled** indicates the import target. **Funds** means the town cannot afford one tonne at its bid. **Road** flags a product waiting without a nearby road. **Pickup** flags at least four tonnes waiting with a road nearby. This is a local check and cannot prove an unbroken path all the way to a cart.
 
-The mineral page samples nine columns and three rows, five tiles apart, around the selected hall. Hover an icon for world coordinates. Clay and stone use the same test as placement. Terrain, roads and building space still matter.
+## Scouting minerals
+
+Send a ship to explore an island. Once you can see its fertility, point at the land and look at the right end of the crop row. Clay on prairie or jungle and stone on steppe, polar or tundra islands mark extra deposits. The green strip means the island has that bonus. Each pit or quarry produces at its usual rate. Northern islands have a mix of both resources and no bonus icon.
+
+The mineral page samples nine columns and three rows, five tiles apart, around the selected hall. Hover an icon for world coordinates. Clay and stone use the same test as placement. Terrain, roads and building space still matter. Hover the centre marker to identify the region.
+
+## Local shopping
+
+Select **District census** for occupied homes, headcount and the percentage of people living in homes meeting the same food and variety targets as the prosperity census. The circle extends 24 tiles from the hall, measured between building anchors. Two circles can include the same home. The figures describe nearby residents and cannot tell which stand they visited. An empty district reads zero in all three columns.
+
+Choose **Local shopping** to see the last complete game minute. After loading, **Counting orders...** stays on screen until the first full minute has ended.
+
+- **Filled** counts food orders supplied in full at stands within the circle. The picture shows the food with the most filled orders.
+- **Short** counts partial or refused orders at those stands. A resident looking for a stand has yet to place an order.
+- **Home** counts food deliveries accepted by homes within the circle. Shoppers can cross the boundary or arrive in a later minute.
+
+Each food in a basket counts separately. Salt is excluded. The same shopper can account for several entries. The stand's item hint gives its own filled and short counts for that food. To check for supply problems, compare **Short** with the district census over several minutes. A home that cannot reach any stand can go hungry even when **Short** is zero.
+
+Choose **Market sales** to return to the island totals.
 
 ## Keep food longer
 
@@ -61,6 +93,7 @@ Rivals use the same physical warehouses, ship holds, order quantities and whole-
 - **Sales.** Use one available listing to compare 45 products. Rank surplus by available tonnes and forecast spoilage. Require 6 t above the standard offer reserve before opening a sale. Keep a current listing until less than 2 t remain above the reserve or a stronger candidate replaces it. At three quarters of capacity, lower its asking price by 10% rounded down to whole coins. Release a stale listing only if the product, price and target still match.
 - **Taverns.** If the town has under a tonne of drinks and every tavern is empty, the rival can request spirits on alternate planning passes. This applies even when potato farms are standing. Food emergencies still take precedence.
 - **Workshops.** The sawmill, charcoal burner, cooper and nail maker stop requesting new loads when town stocks reach 24 t of planks, 20 t of charcoal, 12 t of barrels or 14 t of nails respectively. Earlier pauses protect timber for building, iron for tools and nails for construction. Dairies and fish curing wait below 2 t of salt. Smokehouses and drying sheds wait below 8 t of wood. Existing workers continue their trips and loaded inputs can finish processing.
-- **Ships.** Existing automatic routes use the port targets and additional rival reserves. Foreign shipments still require a merchant or trading partner, cargo, docking rights and payment. The new rules do not assign ships to new routes or found colonies.
+- **Ships.** Existing automatic routes use the port targets and additional rival reserves. Foreign shipments still require a merchant or trading partner, cargo, docking rights and payment.
+- **Expeditions under test.** From the 80-settler unlock, a rival with at least 5,000 gold can stage a voyage for spices or tobacco on a vacant island. It looks for a legal warehouse site with an open approach. It loads a free merchant vessel in stages, aiming for 23 t of timber, 13 t of tools, 9 t of bricks and 3 t of planks. The home port keeps at least 16 t each of wood and tools, 24 t of bricks and 12 t of planks during loading. Other town spending can still draw these stocks down. The ship must reach the coast and pay the normal warehouse bill. An inland hall, road, fields, plantation and return shipment are separate steps. Competition for sites and ships can interrupt the sequence.
 
 The [live route test](validation.md#two-island-trading-24-december-2026) covers the player controls. See the [rival comparison](economy.md#rival-logistics-24-december-2026) for the automated ports.

@@ -128,12 +128,14 @@ def ship_view(data, workshops, mines):
     lookup_icon = table + len(cells)
     cells += bytes.fromhex("4c8d15") + struct.pack("<i", 0xCE490 - lookup_icon - 7)
     cells += bytes.fromhex(
-        "41b98f000000 45391a 740c 4983c20c 41ffc9 75f2 31c0c3"
-        "418b4204 89442440 4c8d442438 c3"
+        "41b98f000000 45391a 7410 4983c20c 41ffc9 75f2 b8ffffffff eb04"
+        "418b4208 4c8d442438 89442440 c3"
     )
     for site, reg, original in (
         (0x389B3, "4189db", "4c8d44243089742438"),
+        (0x39621, "4189fb", "4c8d44243089742438"),
         (0x39E66, "4189fb", "4c8d44243089742438"),
+        (0x78E0A, "4189f3", "44897c24384c8d442430"),
         (0x7A0ED, "4189f3", "44897424384c8d442430"),
     ):
         before = bytes.fromhex(original)

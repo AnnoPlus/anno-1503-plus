@@ -443,6 +443,80 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires local Steam game and a C compiler"]
+    fn generated_landfalls() -> Result<()> {
+        use std::io::{BufWriter, Write};
+        use std::process::{Command, Stdio};
+        let root = install::locate()?;
+        let exe = std::env::current_exe()?.with_file_name(format!(
+            "landfall-{}{}",
+            std::process::id(),
+            std::env::consts::EXE_SUFFIX
+        ));
+        ensure!(
+            Command::new("cc")
+                .args(["-std=c11", "-O2", "dev/test_landfall.c", "-o"])
+                .arg(&exe)
+                .status()?
+                .success(),
+            "Cannot compile landfall check"
+        );
+        let mut child = Command::new(&exe).stdin(Stdio::piped()).spawn()?;
+        let mut input = BufWriter::new(child.stdin.take().unwrap());
+        let mut total = 0;
+        for seed in [0, 1503, 1602, 1701, 7628, u32::MAX] {
+            for layout in 1..=3 {
+                for climate in 0..=2 {
+                    let settings = Settings {
+                        seed,
+                        layout,
+                        climate,
+                        ai: 3,
+                        count: [16, 24, 32][climate as usize],
+                        ..Settings::default()
+                    };
+                    let world = Expedition::generate(&root, settings, true)?;
+                    for a in world.islands.iter().filter(|a| a.seat.is_some()) {
+                        let [x, y] = a.port.unwrap();
+                        assert_eq!((a.climate, a.size), (2, 128));
+                        writeln!(
+                            input,
+                            "{seed} {layout} {} {} {} {} {}",
+                            a.seat.unwrap(),
+                            a.x,
+                            a.y,
+                            y - a.y,
+                            i32::from(x < a.x)
+                        )?;
+                        let mut land = [[b'.'; 128]; 128];
+                        for &[x, y, length] in &a.coast {
+                            if let Some(row) = land.get_mut(y as usize) {
+                                for i in x..x + length {
+                                    if let Some(tile) = row.get_mut(i as usize) {
+                                        *tile = b'#';
+                                    }
+                                }
+                            }
+                        }
+                        for row in land {
+                            input.write_all(&row)?;
+                            input.write_all(b"\n")?;
+                        }
+                        total += 1;
+                    }
+                }
+            }
+        }
+        input.flush()?;
+        drop(input);
+        let result = child.wait()?;
+        fs::remove_file(exe)?;
+        assert_eq!(total, 378);
+        ensure!(result.success(), "Landfall check failed");
+        Ok(())
+    }
+
+    #[test]
     #[ignore = "requires local Steam game"]
     fn new_geographies() -> Result<()> {
         let root = install::locate()?;

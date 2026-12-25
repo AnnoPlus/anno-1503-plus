@@ -6,6 +6,8 @@ from collections import defaultdict
 from math import prod
 
 import cargo
+from industry import BALANCE, UPKEEP
+from construction import BILLS, HULLS
 import staples
 import atlas as art
 from anno_formats import (
@@ -27,15 +29,16 @@ CROPS = {73: b"ROOTBED", 74: b"POME"}
 # Use the game's population thresholds. Plant and withered variants share
 # their parent's milestone, including when planted with the farm shortcut.
 MILESTONES = {
-    b"INFRA_STUFE_1A": (825, *range(760, 764)),
+    b"INFRA_STUFE_1A": (1060, 825, *range(760, 764)),
     b"INFRA_STUFE_1B": (826, *range(764, 768), 811, *range(712, 716)),
     b"INFRA_STUFE_1C": (1040, 1043, 827),
-    b"INFRA_STUFE_2A": (1041, 1042, 1044, 1045, 1046, 1047),
+    b"INFRA_STUFE_2A": (1041, 1045, 1046, 1047),
     b"INFRA_STUFE_2B": (1048, 1050, 1054),
-    b"INFRA_STUFE_2D": (1049, 1057, 1058),
-    b"INFRA_STUFE_2C": (1035, 1051, 1055, 1056),
-    b"INFRA_STUFE_2F": (1034, 1052),
-    b"INFRA_STUFE_3A": (1053, 1059),
+    b"INFRA_STUFE_2D": (1052, 1057, 1058),
+    b"INFRA_STUFE_2C": (1035, 1042, 1044, 1049, 1051, 1055, 1056),
+    b"INFRA_STUFE_2E": (1053,),
+    b"INFRA_STUFE_2F": (1034,),
+    b"INFRA_STUFE_3A": (1059,),
 }
 GATES = {i: gate for gate, buildings in MILESTONES.items() for i in buildings}
 # Farms show a close view of their own model. Field tools and standalone
@@ -50,6 +53,7 @@ BUTTONS = {
     764: ("Fruit trees", 8),
     1043: ("Chicken farm", None),
     827: ("Milk farm", None),
+    1060: ("Potato distillery", 29),
     1041: ("Dairy", 55),
     1042: ("Smokehouse", 62),
     1044: ("Fish salter", 63),
@@ -127,7 +131,7 @@ MENUS = {
         1022,  804,  803, 1030,
         1205, 1216, 1035, 1028,
         1017, 1034, 1039, 1008,
-        1206, 1214, 1014,    1,
+        1206, 1214, 1014, 1060,
         1054, 1055, 1056, 1057,
         1058, 1059,    1,    1,
     ),
@@ -192,123 +196,6 @@ def pair(name):
     return name + b"\0UNUSED\0"
 
 
-# Paused and active gold per minute, shared by human and AI towns.
-UPKEEP = {
-    801: (3, 8),
-    804: (4, 10),
-    805: (3, 10),
-    807: (3, 7),
-    809: (3, 10),
-    810: (4, 10),
-    825: (4, 10),
-    1001: (5, 10),
-    1017: (10, 20),
-    1019: (7, 15),
-    1022: (6, 15),
-    1023: (3, 7),
-    1034: (18, 44),
-    1035: (5, 12),
-    1048: (2, 6),
-    1049: (3, 8),
-    1050: (4, 10),
-    1051: (3, 10),
-    1052: (6, 16),
-    1053: (8, 22),
-    1054: (2, 6),
-    1055: (3, 10),
-    1056: (3, 8),
-    1057: (3, 10),
-    1058: (4, 12),
-    1059: (8, 24),
-    1203: (5, 12),
-    1205: (8, 20),
-    1301: (0, 5),
-    1302: (0, 10),
-}
-
-# Full output, alternate output and (for workshops) ingredient quantities
-# per minute. Zero leaves an unused slot alone. Both weapon choices share
-# the same material bill. Native idle time and walking still affect output.
-BALANCE = {
-    801: (2,),
-    803: (2,),
-    804: (3,),
-    805: (0.5, 0.5),
-    807: (2,),
-    808: (1,),
-    809: (0.5, 1),
-    810: (1,),
-    811: (2,),
-    812: (1.5,),
-    813: (2,),
-    814: (2,),
-    815: (2,),
-    817: (1.5,),
-    818: (1.5,),
-    819: (2,),
-    820: (2,),
-    821: (2,),
-    822: (1.5,),
-    823: (1,),
-    824: (1,),
-    825: (1,),
-    826: (2,),
-    827: (2,),
-    1001: (2, 0, 2),
-    1002: (3, 0, 4),
-    1004: (6, 0, 6),
-    1005: (3, 0, 4),
-    1006: (2, 2, 2, 1),
-    1008: (2, 0, 4),
-    1009: (3, 0, 3, 1.5),
-    1012: (2, 2, 1, 2),
-    1013: (2, 0, 4, 0.5),
-    1014: (2, 0, 1, 2),
-    1017: (4, 0, 5, 3),
-    1018: (3, 0, 4),
-    1019: (2, 0, 2, 0.5),
-    1022: (6, 0, 6),
-    1023: (1.5, 0, 2.5),
-    1027: (3, 0, 3, 1),
-    1028: (3, 0, 3),
-    1029: (1.5, 0, 1.5, 1.5),
-    1030: (1, 0, 2),
-    # One burner feeds one large smelter or two swordsmiths. At 8 t
-    # iron/min the charcoal route saves 2 t each of wood and ore.
-    1034: (8, 0, 8, 2),
-    1035: (2, 0, 4),
-    1036: (1.5, 1.5, 1.5, 1.5),
-    1037: (2, 0, 1, 1),
-    1039: (2, 0, 2, 2),
-    1041: (2, 0, 2, 0.5),
-    1042: (0.5, 0, 0.5, 0.125),
-    1044: (0.5, 0, 0.5, 0.125),
-    1045: (0.5, 0, 0.5, 0.125),
-    1046: (0.5, 0, 0.5, 0.125),
-    1047: (0.5, 0, 0.5, 0.25),
-    1048: (2, 0, 3),
-    1049: (2, 0, 2, 0.5),
-    1050: (1, 0, 1, 0.25),
-    1051: (2, 0, 1, 0.5),
-    1052: (2, 0, 2, 0.5),
-    1053: (1, 0, 2, 0.25),
-    1054: (2, 1),
-    1055: (4, 0, 2, 0.5),
-    1056: (2,),
-    1057: (1, 0, 2),
-    1058: (1, 0, 1, 0.5),
-    1059: (1, 0, 1, 0.25),
-    1203: (6,),
-    1205: (5,),
-    1206: (2,),
-    1210: (5,),
-    1212: (2,),
-    1214: (2,),
-    1216: (8,),
-    1217: (8,),
-}
-
-
 def balance_job(record, rates):
     from fractions import Fraction
     from math import ceil, lcm
@@ -370,6 +257,17 @@ def verify_producer_graph(entries):
         combinations(good, ())
 
 
+# Vacant cells in the original twelve-slot Squares, Streets grid.
+# slot, id, label, infrastructure, coins, bricks, wood, tools, per minute
+SQUARES = (
+    (2, 1312, "Dairy stall", "1C", 50, 0, 1, 1, 5),
+    (3, 1319, "Baker's stall", "2A", 50, 0, 1, 1, 5),
+    (7, 1322, "Town market", "2F", 650, 6, 10, 4, 24),
+    (9, 1323, "Grand market", "4A", 1800, 16, 14, 8, 40),
+    (10, 1324, "Aristocrats' market", "5A", 3600, 24, 20, 12, 65),
+)
+
+
 def catalogue(data):
     entries = {}
     for tag, a, b in _chunks(data, 16, len(data)):
@@ -385,8 +283,34 @@ def catalogue(data):
             entries[source], ident, {b"INFRAMIN": GATES[ident] + b"\0", **fields}
         )
 
+    # WalkWareZivilist builds its search rectangle around the residence.
+    # The game's group selection uses 24 for retail, but individual
+    # selections and placement read the building's own HEAD[17].
+    home_range = entry_fields(entries[503])[b"HEAD"][17]
+    check(home_range == 24, "Check native retail coverage against house search")
+    stand = bytearray(entry_fields(entries[1310])[b"HEAD"])
+    stand[17] = home_range
+    entries[1310] = make_entry(entries[1310], 1310, {b"HEAD": bytes(stand)})
     check(1311 not in entries, "Produce stand ID is occupied")
-    entries[1311] = make_entry(entries[1310], 1311, {b"INFRAMIN": EVER + b"\0"})
+    # Only the starter counter should register as the native food shop.
+    # Plus uses the building ID to select the actual retail catalogue.
+    entries[1311] = make_entry(entries[1310], 1311, {
+        b"INFRAMIN": EVER + b"\0", b"WARE": b"KART2\0SALZ\0",
+    })
+    for _, ident, _, gate, coins, bricks, wood, tools, cost in SQUARES:
+        check(ident not in entries, "Occupied market ID")
+        template = entry_fields(entries[1310])
+        head = bytearray(template[b"HEAD"])
+        head[3:6] = bytes((bricks, wood, tools))
+        struct.pack_into("<H", head, 8, coins)
+        # The stand class uses the same shopper, land, pause and sales
+        # callbacks for large covered markets as for the village stands.
+        entries[ident] = make_entry(entries[1310], ident, {
+            b"WARE": pair(b"KART2"),
+            b"INFRAMIN": b"INFRA_STUFE_" + gate.encode() + b"\0",
+            b"HEAD": bytes(head),
+            b"PROD3": struct.pack("<HH", 0, cost) + template[b"PROD3"][4:],
+        })
     # Each field has a growing, ripe and two withered states. HEAD+38
     # links a healthy state to its withered variant, HEAD+40 links the
     # plantation to the first field for the native planting shortcut.
@@ -534,6 +458,23 @@ def catalogue(data):
             b"HEAD": bytes(head), b"WARE": pair(carrier), b"ROHSTOFF": raw,
             b"PROD3": entry_fields(entries[template])[b"PROD3"],
         })
+    # Single-output plantation. Keep the existing potato sprites and link
+    # planting to the healthy bed at 708. No universal farm grazing job.
+    potato = entry_fields(entries[809])
+    field = entry_fields(entries[808])
+    head = bytearray(field[b"HEAD"])
+    head[2:12] = potato[b"HEAD"][2:12]
+    struct.pack_into("<H", head, 40, 708)
+    entries[809] = make_entry(entries[808], 809, {
+        b"INFRAMIN": potato[b"INFRAMIN"], b"HEAD": bytes(head),
+        b"HAEUSER": potato[b"HAEUSER"], b"COLORS": potato[b"COLORS"],
+        b"WARE": pair(b"KART2"), b"ROHSTOFF": pair(b"KARTOFFEL"),
+    })
+    # The mill job collects a real, local input from a farm or hall.
+    clone(1041, 1060, {
+        b"WARE": pair(b"ALKOHOL"), b"ROHSTOFF": pair(b"KART2"),
+        b"PROD3": entry_fields(entries[1002])[b"PROD3"],
+    })
     entries[1013] = make_entry(entries[1013], 1013, {b"ROHSTOFF": b"ZUCKER\0HOLZ\0"})
     entries[1014] = make_entry(entries[1014], 1014, {b"ROHSTOFF": b"HOPFEN\0KORN\0"})
     # Keep the stock research requirement on swords. HANDWERK already
@@ -560,12 +501,17 @@ def catalogue(data):
     for ident, costs in UPKEEP.items():
         job = struct.pack("<HH", *costs) + entry_fields(entries[ident])[b"PROD3"][4:]
         entries[ident] = make_entry(entries[ident], ident, {b"PROD3": job})
+    for ident, (wood, *_) in BILLS.items():
+        fields = entry_fields(entries[ident])
+        head = bytearray(fields[b"HEAD"])
+        head[4] = wood
+        entries[ident] = make_entry(entries[ident], ident, {b"HEAD": bytes(head)})
     verify_producer_graph(entries)
-    from footprints import LOTS, REBUILT, geometry
+    from footprints import LOTS, REBUILT, freight_edges, geometry
 
     # Both coop IDs carry the same model. Geometry is independent of the
     # recipe template, including its palette, costs and production timers.
-    for ident in (*REBUILT, 1040):
+    for ident in (*REBUILT, 1040, 1322, 1323, 1324, 1346, 1347, 1379):
         fields = entry_fields(entries[ident])
         changes = geometry(fields, ident)
         if ident in (1040, 1042, 1043):
@@ -582,6 +528,8 @@ def catalogue(data):
         check(fields[b"HEAD"][:2] == bytes((width, height)), f"Wrong size for {ident}")
         for key in (b"WALKMASK", b"SHOTMASK", b"OWNMASK"):
             check(len(fields[key]) == 12 * height, f"Wrong mask for {ident}")
+        if ident < 1300:
+            entries[ident] = make_entry(entries[ident], ident, freight_edges(fields, ident))
     return _chunk(b"ANLAGEN", b"".join(entries[i] for i in sorted(entries)))
 
 
@@ -609,6 +557,10 @@ def view(data):
                 struct.unpack_from("<II", result, pos) == (old, 0), "Unknown build grid"
             )
             struct.pack_into("<I", result, pos, ids[cell] if cell < len(ids) else 1)
+    for slot, ident, *_ in SQUARES:
+        pos = pe.offset(0xCB860 + 8 * slot, 8)
+        check(struct.unpack_from("<II", result, pos) == (1, 0), "Squares grid changed")
+        struct.pack_into("<I", result, pos, ident)
     # Public buildings have 32 physical cells. Keep both market types
     # in column four and the upgrade thumbnails at their original offsets.
     for grid in (0xCB140, 0xCB240):
@@ -689,7 +641,7 @@ def labels(data):
         b"Sales revenue\r\nUpkeep per minute\r\nPurchase costs",
     )
     insert(
-        b"1310:Food market\r\n", b"1310:Meat, fish & dairy\r\n1311:Produce & bakery\r\n"
+        b"1310:Food market\r\n", b"1310:Butcher & fishmonger\r\n1311:Greengrocer\r\n"
     )
     for suffix, count in [(b"_ADDON", 1), (b"", 2)]:
         key = b"[TOOLTIP:BAUMENU_DIVERSES" + suffix + b"]"
@@ -700,14 +652,25 @@ def labels(data):
         rows = [lines[j : j + count] for j in range(0, len(lines), count)]
         rows.append(rows[5])
         rows[5] = rows[7]
-        rows[3] = [b"Meat, fish & dairy"] * count
-        rows[7] = [b"Produce & bakery"] * count
+        rows[3] = [b"Butcher & fishmonger"] * count
+        rows[7] = [b"Greengrocer"] * count
         data = (
             data[:start]
             + b"".join(line + b"\r\n" for row in rows for line in row)
             + data[end:]
         )
     names = {ident: label for ident, (label, _) in BUTTONS.items()}
+    # Like the other grids, this one indexes text by occupied slots.
+    start = data.index(b"\r\n", data.index(b"[TOOLTIP:BAUMENU_WEG]")) + 2
+    end = data.index(b"[", start)
+    old = data[start:end].splitlines()
+    check(len(old) == 12, "Unexpected street help")
+    rows = {slot: old[i:i+2] for i, slot in zip(range(0, 12, 2), (0, 1, 4, 5, 6, 8))}
+    for slot, ident, name, gate, *_ in SQUARES:
+        names[ident] = name
+        rank = {"1": "Pioneers", "2": "Settlers", "4": "Merchants", "5": "Aristocrats"}[gate[0]]
+        rows[slot] = [f"{name}\\n%d0 {rank}".encode()] * 2
+    data = data[:start] + b"".join(line+b"\r\n" for slot in sorted(rows) for line in rows[slot]) + data[end:]
     names[1040] = names[1043]
     insert(
         b"801:Forester",
@@ -732,7 +695,7 @@ def labels(data):
             tips[i] = lines[2 * n : 2 * n + 2]
         sections[start] = (end, menu, lines[2 * len(occupied) :])
     labels = {
-        **names,
+        **{i: name for i, name in names.items() if i in GATES},
         811: "Grain farm",
         712: "Grain field",
         1034: "Large ore smelter",
@@ -746,21 +709,17 @@ def labels(data):
     for start, (end, menu, extras) in sorted(sections.items(), reverse=True):
         lines = [text for ident in MENUS[menu] if ident != 1 for text in tips[ident]]
         data = data[:start] + b"\r\n".join(lines + extras) + b"\r\n" + data[end:]
-    # Native build tooltips have two milestone states. Advertise the
-    # additional one-time bill on both without changing format slots.
+    # Keep hover help about function and unlocks. Only tViewBauInfo
+    # displays construction and maintenance bills after selection.
     for title, bill in (
+        (b"Dirt road", b"Freight x0.90"),
+        (b"Cobblestone street", b"Freight x1.15\nAvenue x1.35 (2 wide)"),
         (b"Main market building", b"Produce storage +2 t"),
         (b"Main market building II", b"Produce storage +6 t"),
         (b"Main market building III", b"Produce storage +12 t"),
         (b"Warehouse", b"Food cellar +2 t"),
         (b"Warehouse II", b"Food cellar +6 t"),
         (b"Warehouse III", b"Food cellar +12 t"),
-        (b"Church", b"4 cut stone, 2 glass"),
-        (b"University", b"8 cut stone, 4 glass, 4 furniture"),
-        (b"Cathedral", b"16 cut stone, 8 glass, 4 furniture"),
-        (b"Medium fortress", b"6 cut stone"),
-        (b"Large fortress", b"12 cut stone"),
-        (b"Cannon tower", b"2 cut stone"),
     ):
         for match in list(re.finditer(rb"(?m)^\[TOOLTIP:BAUMENU_[^\]]+\]", data))[::-1]:
             end = data.index(b"[", match.end())
@@ -776,7 +735,8 @@ def labels(data):
         lines = data[start:end].split(b"\r\n")
         for j in range(12):
             check(lines[2 + j].endswith(b"%d3t %s3"), "Unknown ship costs")
-            lines[2 + j] += f"\\n{1 + j // 2 % 3}t Nails".encode()
+            wood, nails = HULLS[j // 2]
+            lines[2 + j] += f"\\n{wood}t Planks\\n{nails}t Nails".encode()
         data = data[:start] + b"\r\n".join(lines) + data[end:]
     data = data.replace(b"%d Cannons on board", b"%d Cannons on board\\nIron, charcoal and provisions")
     data = data.replace(b"Start repair\r\n", b"Start repair\\n1t Planks, 1t Nails per quarter\r\n")
@@ -883,6 +843,32 @@ def farm_portrait(ident, width, height):
     return ImageEnhance.Sharpness(portrait).enhance(1.6)
 
 
+# Square camera windows in model pixels. As on the stock public buttons,
+# frame the recognisable facade or counter and let the yard run off the rim.
+CIVIC_VIEWS = {
+    1310: (5, 6, 66), 1311: (5, 6, 66),
+    1312: (5, 6, 66), 1319: (5, 6, 66),
+    1322: (32, -4, 173),    # awnings and well
+    1323: (57, 35, 155),    # arcades, fountain and red awning
+    1324: (107, -4, 206),   # domed entrance
+    1346: (-17, 7, 216),    # school bell and door
+    1379: (170, -10, 251),  # clock tower and courtyard
+}
+
+
+def civic_portrait(ident, width, state):
+    from PIL import Image, ImageEnhance
+    from plus_art import scene
+
+    model, _ = scene(ident, 0)
+    x, y, span = CIVIC_VIEWS[ident]
+    crop = model.crop((x, y, x + span, y + span))
+    image = crop.resize((width, width), Image.Resampling.LANCZOS)
+    if state == 1:
+        image = image.transform(image.size, Image.Transform.AFFINE, (1, 0, -1, 0, 1, -1))
+    return ImageEnhance.Sharpness(image).enhance(1.6)
+
+
 def sprites(index, texture):
     entries = art._access(index)
     access = dict(entries)
@@ -975,23 +961,26 @@ def sprites(index, texture):
                         pixels[k] = backing[k]
                 replacements[n] = art._replace_body(frame, pixels)
 
-    from plus_art import cell as market_art
-
     public = access["THUMBNAILDIVERSES"]
-    check(public + 29 * 3 == access["THUMBNAILWEG"], "Unexpected public menu length")
+    streets = access["THUMBNAILWEG"]
+    check(public + 29 * 3 == streets, "Unexpected public menu length")
     additions[public + 29 * 3] = [frames[public + 5 * 3 + state] for state in range(3)]
     for state in range(3):
         replacements[public + 5 * 3 + state] = frames[public + 7 * 3 + state]
         base = frames[sources[807] + state]
         width, height, original = art._decode(base)
-        for kind, num in enumerate([3, 7]):
+        for bank, slot, ident in [
+            (public, 3, 1310), (public, 7, 1311),
+            *((streets, s, i) for s, i, *_ in SQUARES),
+            (public, 12, 1346), (public, 13, 1379),
+        ]:
             body = farm_ground(width, height, original)
-            model = shade(market_art("markets", kind, 0), state)
-            model = model.resize((width - 10, height - 6), Image.Resampling.LANCZOS)
-            for k, color in enumerate(indexed(model, palette(base))):
-                if color >= 0:
-                    body[(3 + k // model.width) * width + 5 + k % model.width] = color
-            replacements[public + 3 * num + state] = art._replace_body(base, body)
+            icon = shade(civic_portrait(ident, width, state), state)
+            for k, color in enumerate(indexed(icon, palette(base))):
+                x, y = k % width, k // width
+                if color >= 0 and min(x, y, width - x - 1, height - y - 1) >= 3:
+                    body[k] = color
+            replacements[bank + slot * 3 + state] = art._replace_body(base, body)
     # The original list ends with two empty cells and has art for just
     # 18 buttons. Insert the brewery triplet before the military bank.
     # The last two cells are deliberately empty above Demolish.
@@ -999,7 +988,7 @@ def sprites(index, texture):
     additions[fleet] = [replacements.pop(fleet + j) for j in range(4 * 3)]
     military = access["THUMBNAILMILITAR"]
     check(
-        military == grids[MINES] + 18 * 3 and MENUS[MINES][18:20] == (1014, 1),
+        military == grids[MINES] + 18 * 3 and MENUS[MINES][18:20] == (1014, 1060),
         "Unexpected brewery slot",
     )
     additions[military] = [

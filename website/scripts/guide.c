@@ -37,6 +37,12 @@ int main(void) {
         puts("");
     }
     printf("V %u %u\n", TARGET_POP, TARGET_MINUTES);
+    printf("U %u %u %u\n", SCHOOL_PERIOD, REPAIR_PERIOD, REPAIR_GROUP);
+    for (unsigned i = 1; i < 3000; ++i) {
+        BuildingUpkeep upkeep = building_upkeep(i);
+        if (upkeep.books || upkeep.repairs)
+            printf("A %u %u %u\n", i, upkeep.books, upkeep.repairs);
+    }
     unsigned id, primary, secondary, raw, other;
     while (scanf("%u %u %u %u %u", &id, &primary, &secondary, &raw, &other) == 5) {
         FlowRates r = {0};
